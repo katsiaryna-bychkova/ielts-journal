@@ -6,6 +6,7 @@ import { getCurrentTheme } from '../data/themes'
 import { getDueItems, getReviewInfo } from '../lib/spacing'
 import { todayKey, addCollocation, markCollocationReviewed, setTaskLink } from '../lib/storage'
 import { fmtDayMonth, fmtDateKey } from '../lib/date'
+import { countFullIeltsDaysThisMonth } from '../lib/monthStats'
 
 export default function Ielts({ state, setState }) {
   const key = todayKey()
@@ -17,6 +18,8 @@ export default function Ielts({ state, setState }) {
 
   const { theme, isReview } = getCurrentTheme()
   const themeLabel = isReview ? 'review' : theme.title
+
+  const fullIeltsDays = countFullIeltsDaysThisMonth(state.dayLog)
 
   const toggle = (task) => {
     setState((prev) => {
@@ -53,7 +56,14 @@ export default function Ielts({ state, setState }) {
 
   return (
     <div className="p-4 md:p-8 space-y-4 md:space-y-6">
-      <h1 className="font-display text-3xl md:text-4xl">IELTS</h1>
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+        <h1 className="font-display text-3xl md:text-4xl">IELTS</h1>
+        <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-paper border border-black/5 text-sm self-start md:self-auto">
+          <span className="font-display text-lg text-moss">{fullIeltsDays}</span>
+          <span>🔥 full IELTS days this month</span>
+        </div>
+      </div>
+
       <p className="text-ink/70 text-sm md:text-base">
         Basics every day, extras by schedule, mock by weekday.
         <span className="ml-2 text-xs text-ink/50">{REVIEW_HINT}</span>

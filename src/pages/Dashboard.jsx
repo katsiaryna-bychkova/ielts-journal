@@ -11,6 +11,7 @@ import { DAILY_SCHOOL, IELTS_DAILY_TASKS } from '../data/tasks'
 import { getMockTask, getExtraTask } from '../data/schedule'
 import { todayKey } from '../lib/storage'
 import { COINS_DAY_FULL, COINS_IELTS_FULL } from '../lib/game'
+import { countFullDaysThisMonth } from '../lib/monthStats'
 
 export default function Dashboard({ state, setState }) {
   const key = todayKey()
@@ -97,6 +98,8 @@ export default function Dashboard({ state, setState }) {
     })
   }
 
+  const fullDaysThisMonth = countFullDaysThisMonth(state.dayLog)
+
   return (
     <div className="p-4 md:p-8 space-y-4 md:space-y-6">
       <header className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
@@ -108,8 +111,8 @@ export default function Dashboard({ state, setState }) {
         </div>
         <div className="flex items-center gap-4 w-full md:w-auto">
           <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-paper border border-black/5 text-sm">
-            <span className="font-display text-lg text-moss">{state.streak}</span>
-            <span>🔥 days</span>
+            <span className="font-display text-lg text-moss">{fullDaysThisMonth}</span>
+            <span>🔥 days this month</span>
           </div>
           <div className="flex-1 md:w-72"><XpBar xp={state.xp} /></div>
         </div>
