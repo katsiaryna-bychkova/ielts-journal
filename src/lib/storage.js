@@ -1,4 +1,6 @@
-const KEY = 'ielts-journal-v2'
+import { supabase } from './supabase'
+
+const TABLE = 'user_state'
 
 export const defaultState = () => ({
   xp: 0,
@@ -17,23 +19,67 @@ export const defaultState = () => ({
   dayLog: {},
   links: {},
   purchases: [],
-
-  // { 'YYYY-MM-DD': { dayFull: true, ieltsFull: true, ieltsBasic: true } }
   rewardClaims: {},
 })
 
-export function loadState() {
-  try {
-    const raw = localStorage.getItem(KEY)
-    if (!raw) return defaultState()
-    return { ...defaultState(), ...JSON.parse(raw) }
-  } catch {
-    return defaultState()
-  }
+export async function getCurrentUser() {
+  const { data, error } = await supabase.auth.getUser()
+  if (error) return null
+  return data?.user ?? null
 }
 
-export function saveState(state) {
-  localStorage.setItem(KEY, JSON.stringify(state))
+export async function loadState() {
+  const { data: userData, error: userError } = await supabase.auth.getUser()
+  if (userError || !userData?.user) return null
+
+  const { data, error } = await supabase
+    .from(TABLE)
+    .select('state')
+    .eq('user_id', userData.user.id)
+    .maybeSingle()
+
+  if (error) {
+    console.error('loadState error:', error)
+    return null
+  }
+
+  if (!data) {
+    // Пользователь новый — создаём пустое состояние
+    const fresh = defaultState()
+    await saveState(fresh)
+    return fresh
+  }
+
+  return { ...defaultState(), ...data.state }
+}
+
+export async function saveState(state) {
+  const { data: userData, error: userError } = await supabase.auth.getUser()
+  if (userError || !userData?.user) return
+
+  const { error } = await supabase
+    .from(TABLE)
+    .upsert({
+      user_id: userData.user.id,
+      state,
+      updated_at: new Date().toISOString(),
+    })
+
+  if (error) console.error('saveState error:', error)
+}
+
+export async function signInWithEmail(email) {
+  const { error } = await supabase.auth.signInWithOtp({
+    email,
+    options: {
+      emailRedirectTo: window.location.origin,
+    },
+  })
+  return { error }
+}
+
+export async function signOut() {
+  await supabase.auth.signOut()
 }
 
 export function todayKey(d = new Date()) {

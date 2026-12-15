@@ -13,8 +13,8 @@ export const DAILY_SCHOOL = [
   { id: 'school-ielts-basic', title: 'IELTS basic tasks', xp: 20, coins: 10, kind: 'checkbox' },
   { id: 'school-stretch', title: 'Warm-up + short stretching', xp: 10, kind: 'checkbox' },
   { id: 'school-korean-10', title: '10 new Korean words', xp: 15, kind: 'checkbox' },
-  { id: 'school-sleep-23', title: 'Go to bed at 23:00', xp: 10, kind: 'checkbox' },
-  { id: 'school-wake-7', title: 'Wake up at 7:00', xp: 10, kind: 'checkbox' },
+  { id: 'school-sleep-23', title: 'Go to bed before 00:00', xp: 10, kind: 'checkbox' },
+  { id: 'school-wake-7', title: 'Wake up before 8:00', xp: 10, kind: 'checkbox' },
   { id: 'school-meals-3', title: 'Three proper meals', xp: 5, kind: 'checkbox' },
   { id: 'school-pills', title: 'Take all your pills', xp: 5, kind: 'checkbox' },
 ]
