@@ -4,7 +4,7 @@ import { minutesForTask, fmtDuration } from '../lib/monthStats'
 export default function TaskList({
   title, tasks, doneIds, onToggle, links = {}, dateKey,
   onSaveLink, onAddCollocation, onMarkCollocationReviewed, collocations = [],
-  timeLog, onSetMinutes,
+  timeLog, onSetMinutes, mockScores = {}, setMockScore,
 }) {
   const doneMinutes = tasks
     .filter((t) => doneIds.includes(t.id))
@@ -26,6 +26,14 @@ export default function TaskList({
           const done = doneIds.includes(t.id)
           const link = links[dateKey]?.[t.id] ?? {}
           const [open, setOpen] = useState(false)
+          const [bandOpen, setBandOpen] = useState(false)
+
+          const isMock = t.id?.startsWith('mock-')
+          const section = t.id?.startsWith('mock-')
+            ? t.id.replace('mock-', '').split('-')[0]
+            : null
+          const score = section ? mockScores?.[dateKey]?.[section] : null
+
           return (
             <li key={t.id} className="rounded-2xl border border-black/5 p-3">
               <div className="flex items-center gap-3">
@@ -61,15 +69,20 @@ export default function TaskList({
                   +{t.xp} XP
                 </span>
 
-                <span className="shrink-0 w-[100px] flex justify-end">
+                <span className="shrink-0 w-[110px] flex justify-end gap-1">
                   {t.kind === 'link' && (
                     <button className="btn-ghost text-xs" onClick={() => setOpen((v) => !v)}>
-                      {link.url || link.note ? 'edit link' : 'add link'}
+                      {link.url || link.note ? 'edit link' : '+ link'}
                     </button>
                   )}
                   {t.kind === 'collocations' && (
                     <button className="btn-ghost text-xs" onClick={onAddCollocation}>
                       + card
+                    </button>
+                  )}
+                  {isMock && section && (
+                    <button className="btn-ghost text-xs" onClick={() => setBandOpen((v) => !v)}>
+                      {score != null ? `band ${score}` : '+ band'}
                     </button>
                   )}
                 </span>
@@ -92,6 +105,22 @@ export default function TaskList({
                 </div>
               )}
 
+              {isMock && section && bandOpen && (
+                <div className="mt-2 flex items-center gap-2">
+                  <span className="text-xs text-ink/50">Mock band:</span>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    max="9"
+                    defaultValue={score ?? ''}
+                    onChange={(e) => setMockScore?.(section, e.target.value)}
+                    className="w-20 px-3 py-1.5 rounded-full border border-black/10 text-sm tabular-nums text-right bg-white"
+                    placeholder="0–9"
+                  />
+                </div>
+              )}
+
               {t.kind === 'collocations-review' && (
                 <div className="mt-2 text-xs text-ink/50">
                   {collocations.length === 0
@@ -99,6 +128,16 @@ export default function TaskList({
                     : 'Below — cards that are due for review.'}
                 </div>
               )}
+
+              <details className="mt-2">
+                <summary className="text-xs text-ink/50 cursor-pointer">details</summary>
+                <textarea
+                  defaultValue={link.note ?? ''}
+                  onBlur={(e) => onSaveLink?.(dateKey, t.id, { note: e.target.value })}
+                  rows={2}
+                  className="w-full mt-1 px-3 py-2 rounded-xl border border-black/10 text-sm bg-white"
+                />
+              </details>
 
               {t.defaultMinutes != null && !timeLog?.[dateKey]?.[t.id] && (
                 <div className="text-[10px] text-ink/30 mt-1">default: {t.defaultMinutes} min</div>

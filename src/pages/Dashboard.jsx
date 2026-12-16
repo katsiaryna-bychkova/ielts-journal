@@ -13,7 +13,7 @@ import { DAILY_SCHOOL, IELTS_DAILY_TASKS } from '../data/tasks'
 import { getTodayScheduleTasks } from '../data/schedule'
 import { todayKey, syncIeltsBasic } from '../lib/storage'
 import { COINS_DAY_FULL, COINS_IELTS_FULL } from '../lib/game'
-import { countFullDaysThisMonth } from '../lib/monthStats'
+import { countFullDaysThisMonth, totalMinutesDone } from '../lib/monthStats'
 
 const COINS_TASK = 1
 const COINS_EXTRA_FULL = 10
@@ -56,6 +56,21 @@ export default function Dashboard({ state, setState }) {
   const todayAdmissionMin = (state.admissionLog?.[key]?.entries ?? []).reduce((s, e) => s + (e.minutes ?? 0), 0)
   const isCareerFull = todayCareerMin >= 180
   const isAdmissionFull = todayAdmissionMin >= 180
+
+  // Средний балл по мокам
+  const mockScores = state.mockScores ?? {}
+  const allScores = []
+  for (const day of Object.values(mockScores)) {
+    for (const v of Object.values(day ?? {})) {
+      if (typeof v === 'number') allScores.push(v)
+    }
+  }
+  const mockAverage = allScores.length > 0
+    ? allScores.reduce((s, v) => s + v, 0) / allScores.length
+    : null
+
+  // Часы подготовки (все выполненные IELTS-задачи)
+  const hoursDone = totalMinutesDone(state.timeLog, state.dayLog, state.schedule) / 60
 
   useEffect(() => {
     setState((prev) => {
@@ -184,11 +199,7 @@ export default function Dashboard({ state, setState }) {
           claimedToday={!!claims.dayFull}
           ieltsClaimed={!!claims.ieltsFull}
         />
-        <IeltsProgress
-          currentBand={state.currentBand}
-          stageMinutes={state.stageMinutes}
-          stageTargetMinutes={state.stageTargetMinutes}
-        />
+        <IeltsProgress mockAverage={mockAverage} hoursDone={hoursDone} />
       </div>
 
       <div className="flex flex-col gap-4 md:gap-6 lg:hidden">

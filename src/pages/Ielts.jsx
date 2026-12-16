@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import TaskList from '../components/TaskList'
 import ScheduleModal from '../components/ScheduleModal'
-import { IELTS_DAILY_TASKS, DAILY_SCHOOL, REVIEW_HINT } from '../data/tasks'
+import { IELTS_DAILY_TASKS, DAILY_SCHOOL } from '../data/tasks'
 import { getTodayScheduleTasks } from '../data/schedule'
 import { getCurrentTheme } from '../data/themes'
 import { getDueItems, getReviewInfo } from '../lib/spacing'
@@ -46,8 +46,7 @@ export default function Ielts({ state, setState }) {
 
       const { autoMarked } = syncIeltsBasic(cur, task, autoMarkedBefore)
 
-      let deltaXp = 0
-      let deltaCoins = 0
+      let deltaXp = 0, deltaCoins = 0
       const seen = new Set()
       for (const t of allTasks) {
         if (seen.has(t.id)) continue
@@ -75,6 +74,13 @@ export default function Ielts({ state, setState }) {
   const onMarkCollocationReviewed = (id) => setState((prev) => markCollocationReviewed(prev, id))
   const onSaveLink = (dateKey, taskId, patch) => setState((prev) => setTaskLink(prev, dateKey, taskId, patch))
 
+  const removeCollocation = (id) => {
+    setState((prev) => ({
+      ...prev,
+      collocations: (prev.collocations ?? []).filter((c) => c.id !== id),
+    }))
+  }
+
   const setMinutes = (taskId, value) => {
     const n = parseInt(value, 10)
     setState((prev) => {
@@ -101,6 +107,28 @@ export default function Ielts({ state, setState }) {
   const totalCards = state.collocations.length
   const now = new Date()
 
+  // --- Средние баллы по мокам ---
+  const mockScores = state.mockScores ?? {}
+  // mockScores: { [dateKey]: { listening: 7.0, reading: 6.5, writing: 6.0, speaking: 6.5 } }
+  const sectionAvg = (section) => {
+    const vals = []
+    for (const day of Object.values(mockScores)) {
+      if (day?.[section] != null) vals.push(day[section])
+    }
+    if (vals.length === 0) return null
+    return vals.reduce((s, v) => s + v, 0) / vals.length
+  }
+  const sectionAverages = {
+    listening: sectionAvg('listening'),
+    reading: sectionAvg('reading'),
+    writing: sectionAvg('writing'),
+    speaking: sectionAvg('speaking'),
+  }
+  const sectionAveragesList = [sectionAverages.listening, sectionAverages.reading, sectionAverages.writing, sectionAverages.speaking].filter((v) => v != null)
+  const overallAvg = sectionAveragesList.length > 0
+    ? sectionAveragesList.reduce((s, v) => s + v, 0) / sectionAveragesList.length
+    : null
+
   return (
     <div className="p-4 md:p-8 space-y-4 md:space-y-6">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
@@ -115,11 +143,6 @@ export default function Ielts({ state, setState }) {
           </button>
         </div>
       </div>
-
-      <p className="text-ink/70 text-sm md:text-base">
-        Basics every day, extras by schedule, mock by weekday.
-        <span className="ml-2 text-xs text-ink/50">{REVIEW_HINT}</span>
-      </p>
 
       <div className="card py-4">
         <h3 className="font-display text-lg mb-2">Time on IELTS</h3>
@@ -157,6 +180,18 @@ export default function Ielts({ state, setState }) {
         collocations={state.collocations}
         timeLog={state.timeLog}
         onSetMinutes={setMinutes}
+        mockScores={mockScores}
+        setMockScore={(section, value) => {
+          setState((prev) => {
+            const ms = { ...(prev.mockScores ?? {}) }
+            const day = { ...(ms[key] ?? {}) }
+            const n = parseFloat(value)
+            if (Number.isNaN(n)) delete day[section]
+            else day[section] = n
+            ms[key] = day
+            return { ...prev, mockScores: ms }
+          })
+        }}
       />
 
       <TaskList
@@ -182,17 +217,53 @@ export default function Ielts({ state, setState }) {
           onSaveLink={onSaveLink}
           timeLog={state.timeLog}
           onSetMinutes={setMinutes}
+          mockScores={mockScores}
+          setMockScore={(section, value) => {
+            setState((prev) => {
+              const ms = { ...(prev.mockScores ?? {}) }
+              const day = { ...(ms[key] ?? {}) }
+              const n = parseFloat(value)
+              if (Number.isNaN(n)) delete day[section]
+              else day[section] = n
+              ms[key] = day
+              return { ...prev, mockScores: ms }
+            })
+          }}
         />
       )}
+
+      {/* Средние баллы */}
+      <div className="card">
+        <h3 className="font-display text-xl mb-3">Mock averages</h3>
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-3 text-sm">
+          <div>
+            <span className="text-ink/50 text-xs block">Listening</span>
+            <b>{sectionAverages.listening != null ? sectionAverages.listening.toFixed(1) : '—'}</b>
+          </div>
+          <div>
+            <span className="text-ink/50 text-xs block">Reading</span>
+            <b>{sectionAverages.reading != null ? sectionAverages.reading.toFixed(1) : '—'}</b>
+          </div>
+          <div>
+            <span className="text-ink/50 text-xs block">Writing</span>
+            <b>{sectionAverages.writing != null ? sectionAverages.writing.toFixed(1) : '—'}</b>
+          </div>
+          <div>
+            <span className="text-ink/50 text-xs block">Speaking</span>
+            <b>{sectionAverages.speaking != null ? sectionAverages.speaking.toFixed(1) : '—'}</b>
+          </div>
+          <div>
+            <span className="text-ink/50 text-xs block">Overall</span>
+            <b>{overallAvg != null ? overallAvg.toFixed(1) : '—'}</b>
+          </div>
+        </div>
+      </div>
 
       <div className="card">
         <div className="flex items-baseline justify-between">
           <h3 className="font-display text-xl">Collocations: spaced repetition</h3>
           <span className="text-xs text-ink/50">total cards: {totalCards}</span>
         </div>
-        <p className="text-xs text-ink/50 mt-1">
-          You keep the cards yourself. Here we only track dates: when learned and when to review.
-        </p>
 
         {dueCollocations.length === 0 && <p className="text-sm text-ink/50 mt-3">No reviews today.</p>}
 
@@ -204,6 +275,13 @@ export default function Ielts({ state, setState }) {
               <span className="text-ink/50">— {c.reason}</span>
               <button className="ml-auto btn-ghost text-xs" onClick={() => onMarkCollocationReviewed(c.id)}>
                 reviewed ✓
+              </button>
+              <button
+                onClick={() => removeCollocation(c.id)}
+                className="text-ink/40 hover:text-red-500 text-lg leading-none"
+                title="delete"
+              >
+                ×
               </button>
             </li>
           ))}
@@ -217,9 +295,16 @@ export default function Ielts({ state, setState }) {
                 .map((c) => ({ c, info: getReviewInfo(c.learnedAt, c.lastReviewedAt) }))
                 .sort((a, b) => (a.c.learnedAt < b.c.learnedAt ? 1 : -1))
                 .map(({ c, info }) => (
-                  <li key={c.id} className="text-xs flex gap-3">
+                  <li key={c.id} className="text-xs flex gap-3 items-center">
                     <span className="w-14 shrink-0">{fmtDayMonth(c.learnedAt)}</span>
                     <span className={info.due ? 'text-gold font-semibold' : 'text-ink/50'}>{info.reason}</span>
+                    <button
+                      onClick={() => removeCollocation(c.id)}
+                      className="ml-auto text-ink/40 hover:text-red-500"
+                      title="delete"
+                    >
+                      ×
+                    </button>
                   </li>
                 ))}
             </ul>
