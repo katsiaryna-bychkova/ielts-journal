@@ -100,6 +100,22 @@ export default function Dashboard({ state, setState }) {
 
   const fullDaysThisMonth = countFullDaysThisMonth(state.dayLog)
 
+  const dailyRewards = (
+    <div className="card py-4">
+      <h3 className="font-display text-lg mb-2">Daily rewards</h3>
+      <ul className="space-y-1.5 text-sm">
+        <li className="flex items-center gap-2">
+          <span className={`w-2.5 h-2.5 rounded-full ${claims.ieltsFull ? 'bg-moss' : 'bg-sage/50'}`} />
+          All IELTS tasks → <b>+{COINS_IELTS_FULL} 🪙</b>
+        </li>
+        <li className="flex items-center gap-2">
+          <span className={`w-2.5 h-2.5 rounded-full ${claims.dayFull ? 'bg-moss' : 'bg-sage/50'}`} />
+          All day tasks → <b>+{COINS_DAY_FULL} 🪙</b>
+        </li>
+      </ul>
+    </div>
+  )
+
   return (
     <div className="p-4 md:p-8 space-y-4 md:space-y-6">
       <header className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
@@ -118,7 +134,6 @@ export default function Dashboard({ state, setState }) {
         </div>
       </header>
 
-      {/* Прогресс */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
         <DayProgress
           doneCount={doneDayCount}
@@ -132,47 +147,30 @@ export default function Dashboard({ state, setState }) {
         />
       </div>
 
-      {/* Основной контент: на мобильном — порядок order-*, на десктопе — прежняя сетка */}
-      <div className="flex flex-col gap-4 md:gap-6 lg:grid lg:grid-cols-3 lg:items-start">
-        {/* Weekly focus — на мобильном первый */}
-        <div className="order-1 lg:order-none lg:col-span-1 lg:col-start-2 lg:row-start-1">
-          <ThemeFocus />
-        </div>
+      {/* МОБИЛЬНАЯ ВЕРСИЯ: Weekly focus → Daily tasks → Hanjin → Reward shop → Daily rewards → Calendar */}
+      <div className="flex flex-col gap-4 md:gap-6 lg:hidden">
+        <ThemeFocus />
+        <HabitList tasks={DAILY_SCHOOL} doneIds={doneIds} onToggle={toggle} />
+        <HanjinCard />
+        <RewardShop coins={state.coins} purchases={state.purchases} onBuy={buyReward} />
+        {dailyRewards}
+        <CalendarHeatmap dayLog={state.dayLog} />
+      </div>
 
-        {/* Daily tasks — на мобильном второй, на десктопе слева во всю ширину */}
-        <div className="order-2 lg:order-none lg:col-span-2 lg:col-start-1 lg:row-start-2">
+      {/* ДЕСКТОПНАЯ ВЕРСИЯ: как было */}
+      <div className="hidden lg:grid lg:grid-cols-3 lg:gap-6 lg:items-start">
+        <div className="lg:col-span-2 space-y-6">
+          <div className="grid grid-cols-2 gap-6">
+            {dailyRewards}
+            <ThemeFocus />
+          </div>
           <HabitList tasks={DAILY_SCHOOL} doneIds={doneIds} onToggle={toggle} />
-        </div>
-
-        {/* Hanjin — на мобильном третий, на десктопе справа вверху */}
-        <div className="order-3 lg:order-none lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:row-span-2">
-          <HanjinCard />
-        </div>
-
-        {/* Reward shop — на мобильном четвёртый, на десктопе справа внизу */}
-        <div className="order-4 lg:order-none lg:col-span-1 lg:col-start-3 lg:row-start-2 lg:row-span-2">
-          <RewardShop coins={state.coins} purchases={state.purchases} onBuy={buyReward} />
-        </div>
-
-        {/* Daily rewards — на мобильном пятый, на десктопе слева вверху */}
-        <div className="order-5 lg:order-none lg:col-span-1 lg:col-start-1 lg:row-start-1 card py-4">
-          <h3 className="font-display text-lg mb-2">Daily rewards</h3>
-          <ul className="space-y-1.5 text-sm">
-            <li className="flex items-center gap-2">
-              <span className={`w-2.5 h-2.5 rounded-full ${claims.ieltsFull ? 'bg-moss' : 'bg-sage/50'}`} />
-              All IELTS tasks → <b>+{COINS_IELTS_FULL} 🪙</b>
-            </li>
-            <li className="flex items-center gap-2">
-              <span className={`w-2.5 h-2.5 rounded-full ${claims.dayFull ? 'bg-moss' : 'bg-sage/50'}`} />
-              All day tasks → <b>+{COINS_DAY_FULL} 🪙</b>
-            </li>
-          </ul>
-        </div>
-
-        {/* Calendar — на мобильном последний, на десктопе слева внизу */}
-        <div className="order-6 lg:order-none lg:col-span-2 lg:col-start-1 lg:row-start-3">
           <CalendarHeatmap dayLog={state.dayLog} />
         </div>
+        <aside className="space-y-6">
+          <HanjinCard />
+          <RewardShop coins={state.coins} purchases={state.purchases} onBuy={buyReward} />
+        </aside>
       </div>
     </div>
   )
