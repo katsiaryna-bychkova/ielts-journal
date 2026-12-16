@@ -121,6 +121,11 @@ export default function Recurring({ state, setState }) {
   }
   const todayKeyLocal = dateKeyLocal(new Date())
 
+  const sameMonth = (a, b) => {
+    if (!a || !b) return false
+    return a.slice(0, 7) === b.slice(0, 7)
+  }
+
   return (
     <div className="p-4 md:p-8 space-y-4 md:space-y-6">
       <h1 className="font-display text-3xl md:text-4xl">Recurring schedule</h1>
@@ -258,8 +263,26 @@ export default function Recurring({ state, setState }) {
               .filter((r) => (!r.from || key >= r.from) && (!r.to || key <= r.to))
               .sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'))
 
+            // Задачи, которые нужно показать в этот день:
+            // - разовые на этот день (date === key)
+            // - задачи с периодом: показываем в первый день (date) и в последний (deadline),
+            //   если deadlineTime задан ИЛИ даты в разных месяцах.
+            //   В остальные дни — только полоса дедлайна.
             const dayTasks = tasks
-              .filter((t) => t.date === key || t.deadline === key)
+              .filter((t) => {
+                if (t.done) return false
+                if (t.date === key && t.deadline) {
+                  // период: показываем в первый день
+                  return true
+                }
+                if (t.deadline === key && t.date) {
+                  // период: показываем в последний день, если есть deadlineTime или другой месяц
+                  return !!t.deadlineTime || !sameMonth(t.date, t.deadline)
+                }
+                if (t.date === key && !t.deadline) return true
+                if (t.deadline === key && !t.date) return true
+                return false
+              })
               .sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'))
 
             const deadlineSpans = tasks.filter((t) => {
@@ -300,6 +323,8 @@ export default function Recurring({ state, setState }) {
 
                 {dayTasks.map((t) => {
                   const c = colorForId(t.id)
+                  const showTime = t.date === key ? t.time : (t.deadline === key ? (t.deadlineTime || null) : t.time)
+                  const showEnd = t.date === key ? t.endTime : null
                   return (
                     <div
                       key={t.id}
@@ -307,7 +332,11 @@ export default function Recurring({ state, setState }) {
                       style={{ background: `${c}33`, borderLeft: `3px solid ${c}` }}
                       title={t.title}
                     >
-                      {t.time && <span className="font-medium">{t.time} </span>}
+                      {showTime && (
+                        <span className="font-medium">
+                          {showTime}{showEnd ? `–${showEnd}` : ''}{' '}
+                        </span>
+                      )}
                       {t.title}
                     </div>
                   )
