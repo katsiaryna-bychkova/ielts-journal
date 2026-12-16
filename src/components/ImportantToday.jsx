@@ -23,12 +23,24 @@ export default function ImportantToday({ tasks = [], recurring = [], onToggle })
   const deadlineLimit = isWeekend ? nextMon : weekEnd
 
   const open = tasks.filter((t) => !t.done)
+
   const todayTasks = open
     .filter((t) => t.date === today)
     .sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'))
 
+  // Дедлайны:
+  // - если у задачи есть период (date + deadline) — показываем только если today внутри [date, deadline]
+  // - если только deadline (без date) — показываем в пределах недели (или до понедельника на выходных)
   const deadlines = open
-    .filter((t) => t.deadline && t.deadline >= today && new Date(t.deadline) <= deadlineLimit)
+    .filter((t) => {
+      if (!t.deadline) return false
+      if (t.date) {
+        // период: сегодня должен быть внутри
+        return today >= t.date && today <= t.deadline
+      }
+      // только дедлайн: в пределах недели/до понедельника
+      return t.deadline >= today && new Date(t.deadline) <= deadlineLimit
+    })
     .sort((a, b) => (a.deadline || '').localeCompare(b.deadline || ''))
 
   const recurringToday = recurring
@@ -97,7 +109,10 @@ export default function ImportantToday({ tasks = [], recurring = [], onToggle })
               />
               <div className="flex-1 min-w-0">
                 <div className="truncate">{t.title}</div>
-                <div className="text-[11px] text-ink/60">deadline {t.deadline}</div>
+                <div className="text-[11px] text-ink/60">
+                  deadline {t.deadline}{t.deadlineTime ? ` ${t.deadlineTime}` : ''}
+                  {t.date && t.date !== t.deadline && <> · period {t.date} → {t.deadline}</>}
+                </div>
               </div>
               <div className="flex items-center gap-2 shrink-0 text-xs">
                 <span className="text-ink/40 w-12 text-right">deadline</span>
