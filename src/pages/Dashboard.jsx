@@ -6,6 +6,7 @@ import CalendarHeatmap from '../components/CalendarHeatmap'
 import DayProgress from '../components/DayProgress'
 import RewardShop from '../components/RewardShop'
 import HanjinCard from '../components/HanjinCard'
+import HanjinQuote from '../components/HanjinQuote'
 import ThemeFocus from '../components/ThemeFocus'
 import ImportantToday from '../components/ImportantToday'
 import DayModal from './DayModal'
@@ -57,7 +58,6 @@ export default function Dashboard({ state, setState }) {
   const isCareerFull = todayCareerMin >= 180
   const isAdmissionFull = todayAdmissionMin >= 180
 
-  // Средний балл по мокам
   const mockScores = state.mockScores ?? {}
   const allScores = []
   for (const day of Object.values(mockScores)) {
@@ -69,10 +69,8 @@ export default function Dashboard({ state, setState }) {
     ? allScores.reduce((s, v) => s + v, 0) / allScores.length
     : null
 
-  // Часы подготовки
   const hoursDone = totalMinutesDone(state.timeLog, state.dayLog, state.schedule) / 60
 
-  // +10 🪙 за каждый новый уровень
   useEffect(() => {
     setState((prev) => {
       const { level } = levelFromXp(prev.xp)
@@ -223,6 +221,7 @@ export default function Dashboard({ state, setState }) {
         <ImportantToday tasks={state.tasks} recurring={state.recurring} onToggle={toggleTaskDone} />
         <HabitList tasks={DAILY_SCHOOL} doneIds={doneIds} onToggle={toggle} />
         <HanjinCard />
+        <HanjinQuote />
         <RewardShop coins={state.coins} purchases={state.purchases} onBuy={buyReward} />
         <CalendarHeatmap dayLog={state.dayLog} schedule={state.schedule} onOpenDay={setOpenDay} />
       </div>
@@ -234,6 +233,7 @@ export default function Dashboard({ state, setState }) {
             <ThemeFocus />
           </div>
           <HabitList tasks={DAILY_SCHOOL} doneIds={doneIds} onToggle={toggle} />
+          <HanjinQuote />
           <CalendarHeatmap dayLog={state.dayLog} schedule={state.schedule} onOpenDay={setOpenDay} />
         </div>
         <aside className="space-y-6">

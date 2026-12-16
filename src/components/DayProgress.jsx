@@ -1,21 +1,10 @@
 import { COINS_DAY_FULL, COINS_IELTS_FULL } from '../lib/game'
 
-// 10 эмоций по 10%
 function CatMood({ pct }) {
   const idx = Math.min(9, Math.floor(pct / 10))
-
-  // 0..9
   const moods = [
-    'cry-hard',     // 0–10
-    'cry',          // 10–20
-    'sad',          // 20–30
-    'down',         // 30–40
-    'neutral',      // 40–50
-    'calm',         // 50–60
-    'okay',         // 60–70
-    'happy',        // 70–80
-    'very-happy',   // 80–90
-    'love',         // 90–100
+    'cry-hard', 'cry', 'sad', 'down', 'neutral',
+    'calm', 'okay', 'happy', 'very-happy', 'love',
   ]
   const mood = moods[idx]
 
@@ -96,7 +85,7 @@ function CatMood({ pct }) {
   }[mood]
 
   return (
-    <svg viewBox="0 0 32 32" className="w-7 h-7" aria-label={`cat ${mood}`}>
+    <svg viewBox="0 0 32 32" className="w-9 h-9" aria-label={`cat ${mood}`}>
       <ellipse cx="16" cy="16" rx="12" ry="11" fill="#f6e7c8" stroke="#2b2a28" strokeWidth="1.5" />
       <path d="M6 10 L9 4 L12 9" fill="#f6e7c8" stroke="#2b2a28" strokeWidth="1.5" strokeLinejoin="round" />
       <path d="M26 10 L23 4 L20 9" fill="#f6e7c8" stroke="#2b2a28" strokeWidth="1.5" strokeLinejoin="round" />
@@ -117,14 +106,14 @@ export default function DayProgress({ doneCount, totalCount, claimedToday, ielts
         <span className="text-2xl font-display text-moss">{pct}%</span>
       </div>
 
-      <div className="mt-4 relative h-4 bg-sage/40 rounded-full">
+      <div className="mt-4 relative h-5 bg-sage/40 rounded-full">
         <div
           className="absolute inset-y-0 left-0 rounded-full transition-all"
           style={{ width: `${pct}%`, background: full ? '#d6a63c' : '#3f5a34' }}
         />
         <div
           className="absolute top-1/2 -translate-y-1/2 transition-all"
-          style={{ left: `calc(${pct}% - 14px)` }}
+          style={{ left: `calc(${pct}% - 18px)` }}
         >
           <CatMood pct={pct} />
         </div>
