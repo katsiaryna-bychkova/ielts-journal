@@ -1,19 +1,19 @@
 import { useMemo } from 'react'
 import TaskList from '../components/TaskList'
 import { IELTS_DAILY_TASKS, REVIEW_HINT } from '../data/tasks'
-import { getMockTask, getExtraTask } from '../data/schedule'
+import { getMockTasks, getExtraTask } from '../data/schedule'
 import { getCurrentTheme } from '../data/themes'
 import { getDueItems, getReviewInfo } from '../lib/spacing'
 import { todayKey, addCollocation, markCollocationReviewed, setTaskLink } from '../lib/storage'
 import { fmtDayMonth, fmtDateKey } from '../lib/date'
-import { countFullIeltsDaysThisMonth } from '../lib/monthStats'
+import { countFullIeltsDaysThisMonth, dayMinutes, weekMinutes, monthMinutes, totalMinutes, fmtDuration } from '../lib/monthStats'
 
 export default function Ielts({ state, setState }) {
   const key = todayKey()
   const weekday = new Date().getDay()
   const doneIds = state.dayLog[key]?.done ?? []
 
-  const mockTask = getMockTask(weekday, key)
+  const mockTasks = getMockTasks(weekday, key)
   const extraTask = getExtraTask(weekday, key)
 
   const { theme, isReview } = getCurrentTheme()
@@ -29,11 +29,7 @@ export default function Ielts({ state, setState }) {
       if (cur.has(task.id)) { cur.delete(task.id); deltaXp = -task.xp }
       else { cur.add(task.id); deltaXp = task.xp }
       log[key] = { done: [...cur] }
-      return {
-        ...prev,
-        dayLog: log,
-        xp: Math.max(0, prev.xp + deltaXp),
-      }
+      return { ...prev, dayLog: log, xp: Math.max(0, prev.xp + deltaXp) }
     })
   }
 
@@ -53,6 +49,7 @@ export default function Ielts({ state, setState }) {
   }, [state.links])
 
   const totalCards = state.collocations.length
+  const now = new Date()
 
   return (
     <div className="p-4 md:p-8 space-y-4 md:space-y-6">
@@ -69,6 +66,17 @@ export default function Ielts({ state, setState }) {
         <span className="ml-2 text-xs text-ink/50">{REVIEW_HINT}</span>
       </p>
 
+      {/* Время */}
+      <div className="card py-4">
+        <h3 className="font-display text-lg mb-2">Time on IELTS</h3>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+          <div><span className="text-ink/50 text-xs block">Today</span><b>{fmtDuration(dayMinutes(now, state.timeLog))}</b></div>
+          <div><span className="text-ink/50 text-xs block">This week</span><b>{fmtDuration(weekMinutes(now, state.timeLog))}</b></div>
+          <div><span className="text-ink/50 text-xs block">This month</span><b>{fmtDuration(monthMinutes(now, state.timeLog))}</b></div>
+          <div><span className="text-ink/50 text-xs block">Total</span><b>{fmtDuration(totalMinutes(state.timeLog))}</b></div>
+        </div>
+      </div>
+
       <TaskList
         title="Daily basic tasks"
         tasks={IELTS_DAILY_TASKS.filter((t) => !t.extra)}
@@ -80,6 +88,18 @@ export default function Ielts({ state, setState }) {
         onAddCollocation={onAddCollocation}
         onMarkCollocationReviewed={onMarkCollocationReviewed}
         collocations={state.collocations}
+        timeLog={state.timeLog}
+        onSetMinutes={(taskId, value) => {
+          const n = parseInt(value, 10)
+          setState((prev) => {
+            const tl = { ...prev.timeLog }
+            const day = { ...(tl[key] ?? {}) }
+            if (Number.isNaN(n) || n < 0) delete day[taskId]
+            else day[taskId] = n
+            tl[key] = day
+            return { ...prev, timeLog: tl }
+          })
+        }}
       />
 
       <TaskList
@@ -90,20 +110,45 @@ export default function Ielts({ state, setState }) {
         links={state.links}
         dateKey={key}
         onSaveLink={onSaveLink}
+        timeLog={state.timeLog}
+        onSetMinutes={(taskId, value) => {
+          const n = parseInt(value, 10)
+          setState((prev) => {
+            const tl = { ...prev.timeLog }
+            const day = { ...(tl[key] ?? {}) }
+            if (Number.isNaN(n) || n < 0) delete day[taskId]
+            else day[taskId] = n
+            tl[key] = day
+            return { ...prev, timeLog: tl }
+          })
+        }}
       />
 
-      {(mockTask || extraTask) && (
+      {(mockTasks.length > 0 || extraTask) && (
         <TaskList
           title="Scheduled for today"
-          tasks={[mockTask, extraTask].filter(Boolean)}
+          tasks={[...mockTasks, ...(extraTask ? [extraTask] : [])]}
           doneIds={doneIds}
           onToggle={toggle}
           links={state.links}
           dateKey={key}
           onSaveLink={onSaveLink}
+          timeLog={state.timeLog}
+          onSetMinutes={(taskId, value) => {
+            const n = parseInt(value, 10)
+            setState((prev) => {
+              const tl = { ...prev.timeLog }
+              const day = { ...(tl[key] ?? {}) }
+              if (Number.isNaN(n) || n < 0) delete day[taskId]
+              else day[taskId] = n
+              tl[key] = day
+              return { ...prev, timeLog: tl }
+            })
+          }}
         />
       )}
 
+      {/* Коллокации */}
       <div className="card">
         <div className="flex items-baseline justify-between">
           <h3 className="font-display text-xl">Collocations: spaced repetition</h3>
@@ -113,9 +158,7 @@ export default function Ielts({ state, setState }) {
           You keep the cards yourself. Here we only track dates: when learned and when to review.
         </p>
 
-        {dueCollocations.length === 0 && (
-          <p className="text-sm text-ink/50 mt-3">No reviews today.</p>
-        )}
+        {dueCollocations.length === 0 && <p className="text-sm text-ink/50 mt-3">No reviews today.</p>}
 
         <ul className="mt-3 space-y-2">
           {dueCollocations.map((c) => (
@@ -123,10 +166,7 @@ export default function Ielts({ state, setState }) {
               <span className="w-2 h-2 rounded-full bg-gold" />
               <span className="text-ink/80 w-14 shrink-0">{fmtDayMonth(c.learnedAt)}</span>
               <span className="text-ink/50">— {c.reason}</span>
-              <button
-                className="ml-auto btn-ghost text-xs"
-                onClick={() => onMarkCollocationReviewed(c.id)}
-              >
+              <button className="ml-auto btn-ghost text-xs" onClick={() => onMarkCollocationReviewed(c.id)}>
                 reviewed ✓
               </button>
             </li>
@@ -143,9 +183,7 @@ export default function Ielts({ state, setState }) {
                 .map(({ c, info }) => (
                   <li key={c.id} className="text-xs flex gap-3">
                     <span className="w-14 shrink-0">{fmtDayMonth(c.learnedAt)}</span>
-                    <span className={info.due ? 'text-gold font-semibold' : 'text-ink/50'}>
-                      {info.reason}
-                    </span>
+                    <span className={info.due ? 'text-gold font-semibold' : 'text-ink/50'}>{info.reason}</span>
                   </li>
                 ))}
             </ul>

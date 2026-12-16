@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import Sidebar from './components/Sidebar'
 import Dashboard from './pages/Dashboard'
 import Ielts from './pages/Ielts'
@@ -6,28 +7,38 @@ import Korean from './pages/Korean'
 import Habits from './pages/Habits'
 import Career from './pages/Career'
 import Admission from './pages/Admission'
+import Months from './pages/Months'
 import KoreanPopUp from './components/KoreanPopUp'
 import LoginScreen from './components/LoginScreen'
-import { loadState, saveState, getCurrentUser, todayKey } from './lib/storage'
+import { loadState, saveState, getCurrentUser } from './lib/storage'
 import { supabase } from './lib/supabase'
+
+const IS_LOCAL = typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
 
 export default function App() {
   const [state, setState] = useState(null)
-  const [user, setUser] = useState(undefined) // undefined = loading
+  const [user, setUser] = useState(IS_LOCAL ? { id: 'local' } : undefined)
   const [page, setPage] = useState('dashboard')
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(!IS_LOCAL)
 
-  // Проверка сессии и подписка на изменения auth
   useEffect(() => {
-    let mounted = true
+    if (IS_LOCAL) {
+      // Локально: просто загружаем состояние из localStorage
+      loadState().then((s) => {
+        if (s) setState(s)
+        setLoading(false)
+      })
+      return
+    }
 
+    let mounted = true
     async function init() {
       const u = await getCurrentUser()
       if (!mounted) return
       setUser(u ?? null)
       setLoading(false)
     }
-
     init()
 
     const { data: sub } = supabase.auth.onAuthStateChange(async (_event, session) => {
@@ -41,54 +52,42 @@ export default function App() {
       }
     })
 
-    return () => {
-      mounted = false
-      sub.subscription.unsubscribe()
-    }
+    return () => { mounted = false; sub.subscription.unsubscribe() }
   }, [])
 
-  // Загрузка состояния при входе
   useEffect(() => {
-    if (user) {
-      loadState().then((s) => {
-        if (s) setState(s)
-      })
-    }
+    if (!IS_LOCAL && user) loadState().then((s) => s && setState(s))
   }, [user])
 
-  // Сохранение состояния при изменении (с задержкой, чтобы не спамить)
   useEffect(() => {
     if (!state || !user) return
-    const timer = setTimeout(() => {
-      saveState(state)
-    }, 500)
-    return () => clearTimeout(timer)
+    const t = setTimeout(() => saveState(state), 500)
+    return () => clearTimeout(t)
   }, [state, user])
 
   if (loading || user === undefined) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <p className="text-ink/60">Loading…</p>
-      </div>
-    )
+    return <div className="min-h-screen flex items-center justify-center"><p className="text-ink/60">Loading…</p></div>
   }
-
-  if (!user) {
-    return <LoginScreen />
-  }
+  if (!user) return <LoginScreen />
 
   return (
-    <div className="min-h-screen flex">
-      <Sidebar page={page} setPage={setPage} />
-      <main className="flex-1 overflow-y-auto pb-20 md:pb-0">
-        {page === 'dashboard' && state && <Dashboard state={state} setState={setState} />}
-        {page === 'ielts' && state && <Ielts state={state} setState={setState} />}
-        {page === 'korean' && state && <Korean state={state} setState={setState} />}
-        {page === 'habits' && state && <Habits state={state} setState={setState} />}
-        {page === 'career' && <Career />}
-        {page === 'admission' && <Admission />}
-      </main>
-      {state && <KoreanPopUp words={state.koreanWords} />}
-    </div>
+    <BrowserRouter>
+      <div className="min-h-screen flex">
+        <Sidebar page={page} setPage={setPage} />
+        <main className="flex-1 overflow-y-auto pb-20 md:pb-0">
+          <Routes>
+            <Route path="/" element={state && <Dashboard state={state} setState={setState} />} />
+            <Route path="/ielts" element={state && <Ielts state={state} setState={setState} />} />
+            <Route path="/korean" element={state && <Korean state={state} setState={setState} />} />
+            <Route path="/habits" element={state && <Habits state={state} setState={setState} />} />
+            <Route path="/career" element={<Career />} />
+            <Route path="/admission" element={<Admission />} />
+            <Route path="/months" element={state && <Months state={state} setState={setState} />} />
+            <Route path="*" element={<Navigate to="/" />} />
+          </Routes>
+        </main>
+        {state && <KoreanPopUp words={state.koreanWords} />}
+      </div>
+    </BrowserRouter>
   )
 }

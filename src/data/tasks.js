@@ -1,12 +1,20 @@
+// IELTS daily basics: defaultMinutes — если пользователь не указал своё время
 export const IELTS_DAILY_TASKS = [
-  { id: 'ielts-collocations-20', title: '20 new collocations (cards)', xp: 30, kind: 'collocations' },
-  { id: 'ielts-collocations-review', title: 'Collocation review (spaced repetition)', xp: 20, kind: 'collocations-review' },
-  { id: 'ielts-daily-dictation', title: 'Daily Dictation', xp: 25, kind: 'checkbox' },
-  { id: 'ielts-shadowing-bbc', title: 'Shadowing BBC 6 Minute English', xp: 25, kind: 'link' },
-  { id: 'ielts-paraphrase-20', title: 'Paraphrase 20 sentences in 3 ways', xp: 30, kind: 'checkbox' },
+  { id: 'ielts-collocations-20', title: '20 new collocations (cards)', xp: 30, kind: 'collocations', defaultMinutes: 30 },
+  { id: 'ielts-collocations-review', title: 'Collocation review (spaced repetition)', xp: 20, kind: 'collocations-review', defaultMinutes: 30 },
+  { id: 'ielts-daily-dictation', title: 'Daily Dictation', xp: 25, kind: 'checkbox', defaultMinutes: 30 },
+  { id: 'ielts-shadowing-bbc', title: 'Shadowing BBC 6 Minute English', xp: 25, kind: 'link', defaultMinutes: 6 },
+  { id: 'ielts-paraphrase-20', title: 'Paraphrase 20 sentences in 3 ways', xp: 30, kind: 'checkbox', defaultMinutes: 30 },
 
-  { id: 'ielts-topic-videos-3', title: '3 topic videos + retelling (spoken/written)', xp: 40, extra: true, kind: 'link' },
-  { id: 'ielts-topic-articles-3', title: '3 topic articles (≥300 words)', xp: 35, extra: true, kind: 'link' },
+  { id: 'ielts-topic-videos-3', title: '3 topic videos + retelling (spoken/written)', xp: 40, extra: true, kind: 'link', defaultMinutes: 120 },
+  { id: 'ielts-topic-articles-3', title: '3 topic articles (≥300 words) + retelling', xp: 35, extra: true, kind: 'link', defaultMinutes: 120 },
+]
+
+// Default habits (можно добавлять свои)
+export const DEFAULT_HABITS = [
+  { id: 'habit-sleep-8', title: 'Slept 8 hours' },
+  { id: 'habit-water-2l', title: 'Drank water (2 L)' },
+  { id: 'habit-no-junk', title: 'No junk food' },
 ]
 
 export const DAILY_SCHOOL = [

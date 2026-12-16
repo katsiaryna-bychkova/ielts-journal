@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import IeltsProgress from '../components/IeltsProgress'
 import HabitList from '../components/HabitList'
 import XpBar from '../components/XpBar'
@@ -7,8 +7,9 @@ import DayProgress from '../components/DayProgress'
 import RewardShop from '../components/RewardShop'
 import HanjinCard from '../components/HanjinCard'
 import ThemeFocus from '../components/ThemeFocus'
+import DayModal from './DayModal'
 import { DAILY_SCHOOL, IELTS_DAILY_TASKS } from '../data/tasks'
-import { getMockTask, getExtraTask } from '../data/schedule'
+import { getMockTasks, getExtraTask } from '../data/schedule'
 import { todayKey } from '../lib/storage'
 import { COINS_DAY_FULL, COINS_IELTS_FULL } from '../lib/game'
 import { countFullDaysThisMonth } from '../lib/monthStats'
@@ -18,9 +19,11 @@ export default function Dashboard({ state, setState }) {
   const doneIds = state.dayLog[key]?.done ?? []
   const wd = new Date().getDay()
 
+  const [openDay, setOpenDay] = useState(null)
+
   const ieltsBasicTasks = useMemo(() => IELTS_DAILY_TASKS.filter((t) => !t.extra), [])
   const ieltsExtraTasks = useMemo(() => {
-    const dyn = [getMockTask(wd, key), getExtraTask(wd, key)].filter(Boolean)
+    const dyn = [...getMockTasks(wd, key), getExtraTask(wd, key)].filter(Boolean)
     return [...IELTS_DAILY_TASKS.filter((t) => t.extra), ...dyn]
   }, [wd, key])
 
@@ -147,17 +150,17 @@ export default function Dashboard({ state, setState }) {
         />
       </div>
 
-      {/* МОБИЛЬНАЯ ВЕРСИЯ: Weekly focus → Daily tasks → Hanjin → Reward shop → Daily rewards → Calendar */}
+      {/* МОБИЛЬНАЯ ВЕРСИЯ */}
       <div className="flex flex-col gap-4 md:gap-6 lg:hidden">
         <ThemeFocus />
         <HabitList tasks={DAILY_SCHOOL} doneIds={doneIds} onToggle={toggle} />
         <HanjinCard />
         <RewardShop coins={state.coins} purchases={state.purchases} onBuy={buyReward} />
         {dailyRewards}
-        <CalendarHeatmap dayLog={state.dayLog} />
+        <CalendarHeatmap dayLog={state.dayLog} onOpenDay={setOpenDay} />
       </div>
 
-      {/* ДЕСКТОПНАЯ ВЕРСИЯ: как было */}
+      {/* ДЕСКТОПНАЯ ВЕРСИЯ */}
       <div className="hidden lg:grid lg:grid-cols-3 lg:gap-6 lg:items-start">
         <div className="lg:col-span-2 space-y-6">
           <div className="grid grid-cols-2 gap-6">
@@ -165,13 +168,22 @@ export default function Dashboard({ state, setState }) {
             <ThemeFocus />
           </div>
           <HabitList tasks={DAILY_SCHOOL} doneIds={doneIds} onToggle={toggle} />
-          <CalendarHeatmap dayLog={state.dayLog} />
+          <CalendarHeatmap dayLog={state.dayLog} onOpenDay={setOpenDay} />
         </div>
         <aside className="space-y-6">
           <HanjinCard />
           <RewardShop coins={state.coins} purchases={state.purchases} onBuy={buyReward} />
         </aside>
       </div>
+
+      {openDay && (
+        <DayModal
+          dateKey={openDay}
+          state={state}
+          setState={setState}
+          onClose={() => setOpenDay(null)}
+        />
+      )}
     </div>
   )
 }

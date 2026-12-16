@@ -1,16 +1,9 @@
 import { useEffect, useState } from 'react'
 
-const RSS_URL = '/pinterest-rss'
-const CACHE_KEY = 'hanjin-daily-pin'
+const WIDGET_URL =
+  'https://widgets.pinterest.com/v3/pidgets/boards/katrinakate33/hyunjin/pins/'
 
-function decodeHtml(s) {
-  return s
-    .replaceAll('&lt;', '<')
-    .replaceAll('&gt;', '>')
-    .replaceAll('&quot;', '"')
-    .replaceAll('&#39;', "'")
-    .replaceAll('&amp;', '&')
-}
+const CACHE_KEY = 'hanjin-daily-pin'
 
 function getTodayStr() {
   return new Date().toISOString().slice(0, 10)
@@ -20,24 +13,18 @@ function loadCache() {
   try {
     const raw = localStorage.getItem(CACHE_KEY)
     if (!raw) return null
-    const data = JSON.parse(raw)
-    return data
-  } catch {
-    return null
-  }
+    return JSON.parse(raw)
+  } catch { return null }
 }
 
 function saveCache(data) {
-  try {
-    localStorage.setItem(CACHE_KEY, JSON.stringify(data))
-  } catch {}
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify(data)) } catch {}
 }
 
 export default function HanjinCard() {
   const cached = loadCache()
   const isFreshToday = cached?.date === getTodayStr()
 
-  // Если есть свежий кеш на сегодня — сразу показываем, без запроса
   const [pin, setPin] = useState(isFreshToday ? cached : null)
   const [loading, setLoading] = useState(!isFreshToday)
   const [error, setError] = useState(null)
@@ -46,37 +33,38 @@ export default function HanjinCard() {
     if (isFreshToday) return
 
     let cancelled = false
-
     async function loadPins() {
       try {
-        const res = await fetch(RSS_URL)
-        const xml = await res.text()
+        const res = await fetch(WIDGET_URL)
+        const data = await res.json()
 
-        const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].map((m) => m[1])
-
-        const parsed = items
-          .map((item) => {
-            const linkMatch = item.match(/<link>([\s\S]*?)<\/link>/)
-            const descMatch = item.match(/<description>([\s\S]*?)<\/description>/)
-            const link = linkMatch?.[1]?.trim() || ''
-            const descDecoded = decodeHtml(descMatch?.[1] || '')
-            const imgMatch = descDecoded.match(/<img[^>]+src="([^"]+)"/)
-            let img = imgMatch?.[1]?.trim() || ''
-            img = img.replace('/236x/', '/736x/')
-            const idMatch = link.match(/\/pin\/([A-Za-z0-9_-]+)\//)
-            return { id: idMatch?.[1] || null, link, img }
-          })
-          .filter((p) => p.id && p.img)
+        const pins = data?.data?.pins ?? []
+        if (pins.length === 0) {
+          setError('no pins')
+          return
+        }
 
         const dayNumber = Math.floor(Date.now() / 86400000)
-        const chosen = parsed.length > 0 ? parsed[dayNumber % parsed.length] : null
+        const chosen = pins[dayNumber % pins.length]
 
-        if (!cancelled && chosen) {
-          const cacheData = { ...chosen, date: getTodayStr() }
+        // В ответе виджета есть только 236x и 564x — берём 564x
+        const img =
+          chosen.images?.['564x']?.url ||
+          chosen.images?.['236x']?.url ||
+          chosen.images?.originals?.url ||
+          ''
+
+        if (!cancelled && img) {
+          const cacheData = {
+            id: chosen.id,
+            link: `https://www.pinterest.com/pin/${chosen.id}/`,
+            img,
+            date: getTodayStr(),
+          }
           saveCache(cacheData)
           setPin(cacheData)
         } else if (!cancelled) {
-          setError(`items=${items.length}, parsed=0`)
+          setError('no image')
         }
       } catch (e) {
         if (!cancelled) setError(e.message)
@@ -84,42 +72,16 @@ export default function HanjinCard() {
         if (!cancelled) setLoading(false)
       }
     }
-
     loadPins()
     return () => { cancelled = true }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Фолбэк: если сегодня не загрузилось, но есть вчерашний кеш — показываем его
-  if (loading) {
-    if (cached) {
-      return (
-        <div className="card overflow-hidden p-0">
-          <a href={cached.link} target="_blank" rel="noreferrer" className="block">
-            <img src={cached.img} alt="Hyunjin" className="w-full h-auto block" loading="lazy" />
-          </a>
-        </div>
-      )
-    }
-    return <div className="card"><p className="text-sm text-ink/60">Загружаю…</p></div>
-  }
-
-  if (error || !pin) {
-    if (cached) {
-      return (
-        <div className="card overflow-hidden p-0">
-          <a href={cached.link} target="_blank" rel="noreferrer" className="block">
-            <img src={cached.img} alt="Hyunjin" className="w-full h-auto block" loading="lazy" />
-          </a>
-        </div>
-      )
-    }
-    return <div className="card"><p className="text-sm text-ink/60">Не удалось. {error}</p></div>
-  }
+  if (loading) return <div className="card"><p className="text-sm text-ink/60">Loading…</p></div>
+  if (error || !pin) return <div className="card"><p className="text-sm text-ink/60">Failed to load photo.</p></div>
 
   return (
     <div className="card overflow-hidden p-0">
-      <a href={pin.link} target="_blank" rel="noreferrer" className="block" title="Открыть в Pinterest">
+      <a href={pin.link} target="_blank" rel="noreferrer" className="block" title="Open in Pinterest">
         <img src={pin.img} alt="Hyunjin" className="w-full h-auto block" loading="lazy" />
       </a>
     </div>

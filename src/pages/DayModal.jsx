@@ -1,0 +1,89 @@
+import { getDayTasks, getDayIeltsTasks, minutesForTask, fmtDuration } from '../lib/monthStats'
+import { fmtDateKey } from '../lib/date'
+
+export default function DayModal({ dateKey, state, setState, onClose }) {
+  const date = new Date(dateKey + 'T00:00:00')
+  const doneIds = state.dayLog[dateKey]?.done ?? []
+  const allTasks = getDayTasks(date)
+  const ieltsIds = new Set(getDayIeltsTasks(date).map((t) => t.id))
+
+  const toggle = (task) => {
+    setState((prev) => {
+      const log = { ...prev.dayLog }
+      const cur = new Set(log[dateKey]?.done ?? [])
+      let deltaXp = 0, deltaCoins = 0
+      if (cur.has(task.id)) { cur.delete(task.id); deltaXp = -task.xp; deltaCoins = -(task.coins ?? 0) }
+      else { cur.add(task.id); deltaXp = task.xp; deltaCoins = task.coins ?? 0 }
+      log[dateKey] = { done: [...cur] }
+      return {
+        ...prev,
+        dayLog: log,
+        xp: Math.max(0, prev.xp + deltaXp),
+        coins: Math.max(0, prev.coins + deltaCoins),
+      }
+    })
+  }
+
+  const setMinutes = (task, value) => {
+    const n = parseInt(value, 10)
+    setState((prev) => {
+      const timeLog = { ...prev.timeLog }
+      const day = { ...(timeLog[dateKey] ?? {}) }
+      if (Number.isNaN(n) || n < 0) delete day[task.id]
+      else day[task.id] = n
+      timeLog[dateKey] = day
+      return { ...prev, timeLog }
+    })
+  }
+
+  return (
+    <div className="fixed inset-0 bg-black/40 z-50 flex items-end md:items-center justify-center p-0 md:p-6">
+      <div className="bg-paper rounded-t-3xl md:rounded-3xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-4 md:p-6">
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="font-display text-2xl">{fmtDateKey(dateKey)}</h2>
+          <button onClick={onClose} className="text-ink/50 hover:text-ink text-2xl leading-none">×</button>
+        </div>
+
+        <ul className="space-y-2">
+          {allTasks.map((t) => {
+            const done = doneIds.includes(t.id)
+            const isIelts = ieltsIds.has(t.id)
+            return (
+              <li key={t.id} className="flex items-center gap-2 text-sm border border-black/5 rounded-xl px-3 py-2">
+                <button
+                  onClick={() => toggle(t)}
+                  className={`w-5 h-5 rounded-full border grid place-items-center shrink-0 ${
+                    done ? 'bg-moss border-moss text-white' : 'border-ink/20'
+                  }`}
+                >
+                  {done ? '✓' : ''}
+                </button>
+                <span className={`flex-1 ${done ? 'line-through text-ink/40' : ''}`}>{t.title}</span>
+                {isIelts && (
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder={String(t.defaultMinutes ?? '')}
+                    value={state.timeLog?.[dateKey]?.[t.id] ?? ''}
+                    onChange={(e) => setMinutes(t, e.target.value)}
+                    className="w-16 px-2 py-1 rounded-full border border-black/10 text-xs tabular-nums"
+                    title="minutes"
+                  />
+                )}
+                <span className="text-xs text-gold font-semibold w-14 text-right shrink-0">+{t.xp} XP</span>
+              </li>
+            )
+          })}
+        </ul>
+
+        <p className="text-xs text-ink/50 mt-3">
+          IELTS time for this day: {fmtDuration(
+            getDayIeltsTasks(date).reduce(
+              (s, t) => s + minutesForTask(t, state.timeLog, dateKey), 0
+            )
+          )}
+        </p>
+      </div>
+    </div>
+  )
+}

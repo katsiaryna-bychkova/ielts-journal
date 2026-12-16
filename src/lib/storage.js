@@ -1,34 +1,54 @@
 import { supabase } from './supabase'
+import { DEFAULT_HABITS } from '../data/tasks'
 
 const TABLE = 'user_state'
+const LOCAL_KEY = 'ielts-journal-local'
+const IS_LOCAL = typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
 
 export const defaultState = () => ({
   xp: 0,
   coins: 0,
   streak: 0,
   lastActiveDate: null,
-
   currentBand: 5.0,
   stageMinutes: 0,
   stageTargetMinutes: 60 * 60,
   themeIndex: 0,
-
   collocations: [],
   koreanWords: [],
-
   dayLog: {},
   links: {},
   purchases: [],
   rewardClaims: {},
+  timeLog: {},
+  habits: DEFAULT_HABITS,
+  habitLog: {},
+  habitRewardsClaimed: {},
 })
 
 export async function getCurrentUser() {
+  if (IS_LOCAL) return { id: 'local', email: 'local@localhost' }
   const { data, error } = await supabase.auth.getUser()
   if (error) return null
   return data?.user ?? null
 }
 
 export async function loadState() {
+  if (IS_LOCAL) {
+    try {
+      const raw = localStorage.getItem(LOCAL_KEY)
+      if (!raw) {
+        const fresh = defaultState()
+        localStorage.setItem(LOCAL_KEY, JSON.stringify(fresh))
+        return fresh
+      }
+      return { ...defaultState(), ...JSON.parse(raw) }
+    } catch {
+      return defaultState()
+    }
+  }
+
   const { data: userData, error: userError } = await supabase.auth.getUser()
   if (userError || !userData?.user) return null
 
@@ -44,7 +64,6 @@ export async function loadState() {
   }
 
   if (!data) {
-    // Пользователь новый — создаём пустое состояние
     const fresh = defaultState()
     await saveState(fresh)
     return fresh
@@ -54,6 +73,13 @@ export async function loadState() {
 }
 
 export async function saveState(state) {
+  if (IS_LOCAL) {
+    try {
+      localStorage.setItem(LOCAL_KEY, JSON.stringify(state))
+    } catch {}
+    return
+  }
+
   const { data: userData, error: userError } = await supabase.auth.getUser()
   if (userError || !userData?.user) return
 
@@ -71,14 +97,13 @@ export async function saveState(state) {
 export async function signInWithEmail(email) {
   const { error } = await supabase.auth.signInWithOtp({
     email,
-    options: {
-      emailRedirectTo: window.location.origin,
-    },
+    options: { emailRedirectTo: window.location.origin },
   })
   return { error }
 }
 
 export async function signOut() {
+  if (IS_LOCAL) return
   await supabase.auth.signOut()
 }
 

@@ -1,8 +1,13 @@
 import { LIFE_BY_WEEKDAY } from '../data/schedule'
 
+const CAREER_LABELS = {
+  gym: 'Workout',
+  interviews: 'Job interview prep',
+}
+
 export default function Career() {
   const weekday = new Date().getDay()
-  const items = LIFE_BY_WEEKDAY[weekday] ?? []
+  const items = (LIFE_BY_WEEKDAY[weekday] ?? []).filter((i) => i === 'gym' || i === 'interviews')
 
   return (
     <div className="p-4 md:p-8 space-y-4 md:space-y-6">
@@ -16,7 +21,7 @@ export default function Career() {
         ) : (
           <ul className="flex gap-2 flex-wrap">
             {items.map((i) => (
-              <li key={i} className="px-3 py-1 rounded-full bg-sage text-ink text-sm">{i}</li>
+              <li key={i} className="px-3 py-1 rounded-full bg-sage text-ink text-sm">{CAREER_LABELS[i] ?? i}</li>
             ))}
           </ul>
         )}
