@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { minutesForTask, fmtDuration } from '../lib/monthStats'
+import AutoTextarea from './AutoTextarea'
 
 export default function TaskList({
   title, tasks, doneIds, onToggle, links = {}, dateKey,
@@ -131,11 +132,10 @@ export default function TaskList({
 
               <details className="mt-2">
                 <summary className="text-xs text-ink/50 cursor-pointer">details</summary>
-                <textarea
+                <AutoTextarea
                   defaultValue={link.note ?? ''}
                   onBlur={(e) => onSaveLink?.(dateKey, t.id, { note: e.target.value })}
-                  rows={2}
-                  className="w-full mt-1 px-3 py-2 rounded-xl border border-black/10 text-sm bg-white"
+                  className="mt-1"
                 />
               </details>
 

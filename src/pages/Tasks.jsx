@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import TimeField from '../components/TimeField'
+import AutoTextarea from '../components/AutoTextarea'
 import { fmtSmartDate } from '../lib/date'
 
 function loadOpen(key, fallback = true) {
@@ -209,11 +210,10 @@ export default function Tasks({ state, setState }) {
 
             <details>
               <summary className="text-xs text-ink/50 cursor-pointer">details</summary>
-              <textarea
+              <AutoTextarea
                 value={details}
                 onChange={(e) => setDetails(e.target.value)}
-                rows={2}
-                className="w-full mt-1 px-3 py-2 rounded-xl border border-black/10 text-sm bg-white"
+                className="mt-1"
               />
             </details>
           </div>

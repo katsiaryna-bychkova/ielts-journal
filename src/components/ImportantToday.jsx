@@ -47,9 +47,6 @@ export default function ImportantToday({ tasks = [], recurring = [], onToggle })
     })
     .sort((a, b) => (a.deadline || '').localeCompare(b.deadline || ''))
 
-  // Задачи из расписания на сегодня:
-  // - показываем до начала (как напоминание)
-  // - после окончания (или после старта, если конца нет) — скрываем
   const nowMin = nowMinutes()
   const recurringToday = recurring
     .filter((r) => (r.days ?? []).includes(now.getDay()))
@@ -57,18 +54,21 @@ export default function ImportantToday({ tasks = [], recurring = [], onToggle })
     .filter((r) => {
       const start = toMinutes(r.time)
       const end = toMinutes(r.endTime)
-      if (start == null) return true // без времени — показываем весь день
-      if (end != null) return nowMin <= end // до конца
-      return nowMin <= start // до старта (если конца нет)
+      if (start == null) return true
+      if (end != null) return nowMin <= end
+      return nowMin <= start
     })
     .sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'))
 
   const hasCritical = todayTasks.length > 0 || deadlines.length > 0 || recurringToday.length > 0
 
+  // Fallback: только задачи без даты и без дедлайна (или с прошедшим дедлайном)
   const fallback = [...open]
     .filter((t) => {
-      if (t.date && t.deadline) return today > t.deadline
-      if (t.deadline) return today > t.deadline
+      // если есть дата в будущем или сегодня — не fallback
+      if (t.date && t.date >= today) return false
+      // если есть дедлайн в будущем или сегодня — не fallback
+      if (t.deadline && t.deadline >= today) return false
       return true
     })
     .sort((a, b) => (b.stars ?? 0) - (a.stars ?? 0) || (a.createdAt < b.createdAt ? 1 : -1))
@@ -108,7 +108,6 @@ export default function ImportantToday({ tasks = [], recurring = [], onToggle })
 
           {recurringToday.map((r) => (
             <li key={r.id} className="flex items-center gap-2 text-sm">
-              {/* Кружок с точкой внутри — маркер расписания, не кликабельный */}
               <span className="relative w-5 h-5 rounded-full border border-ink/20 shrink-0 inline-flex items-center justify-center">
                 <span className="w-1.5 h-1.5 rounded-full bg-ink/40" />
               </span>

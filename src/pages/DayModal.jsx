@@ -1,5 +1,6 @@
 import { getDayTasks, getDayIeltsTasks, minutesForTask, fmtDuration } from '../lib/monthStats'
 import { fmtDateKey } from '../lib/date'
+import AutoTextarea from '../components/AutoTextarea'
 
 export default function DayModal({ dateKey, state, setState, onClose }) {
   const date = new Date(dateKey + 'T00:00:00')
@@ -36,6 +37,16 @@ export default function DayModal({ dateKey, state, setState, onClose }) {
     })
   }
 
+  const setDetails = (task, value) => {
+    setState((prev) => {
+      const links = { ...(prev.links ?? {}) }
+      const day = { ...(links[dateKey] ?? {}) }
+      day[task.id] = { ...(day[task.id] ?? {}), note: value }
+      links[dateKey] = day
+      return { ...prev, links }
+    })
+  }
+
   return (
     <div className="fixed inset-0 bg-black/40 z-50 flex items-end md:items-center justify-center p-0 md:p-6">
       <div className="bg-paper rounded-t-3xl md:rounded-3xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-4 md:p-6">
@@ -48,29 +59,41 @@ export default function DayModal({ dateKey, state, setState, onClose }) {
           {allTasks.map((t) => {
             const done = doneIds.includes(t.id)
             const isIelts = ieltsIds.has(t.id)
+            const note = state.links?.[dateKey]?.[t.id]?.note ?? ''
             return (
-              <li key={t.id} className="flex items-center gap-2 text-sm border border-black/5 rounded-xl px-3 py-2">
-                <button
-                  onClick={() => toggle(t)}
-                  className={`w-5 h-5 rounded-full border grid place-items-center shrink-0 ${
-                    done ? 'bg-moss border-moss text-white' : 'border-ink/20'
-                  }`}
-                >
-                  {done ? '✓' : ''}
-                </button>
-                <span className={`flex-1 ${done ? 'line-through text-ink/40' : ''}`}>{t.title}</span>
-                {isIelts && (
-                  <input
-                    type="number"
-                    min="0"
-                    placeholder={String(t.defaultMinutes ?? '')}
-                    value={state.timeLog?.[dateKey]?.[t.id] ?? ''}
-                    onChange={(e) => setMinutes(t, e.target.value)}
-                    className="w-16 px-2 py-1 rounded-full border border-black/10 text-xs tabular-nums text-right bg-white"
-                    title="minutes"
+              <li key={t.id} className="rounded-xl border border-black/5 px-3 py-2">
+                <div className="flex items-center gap-2 text-sm">
+                  <button
+                    onClick={() => toggle(t)}
+                    className={`w-5 h-5 rounded-full border grid place-items-center shrink-0 ${
+                      done ? 'bg-moss border-moss text-white' : 'border-ink/20'
+                    }`}
+                  >
+                    {done ? '✓' : ''}
+                  </button>
+                  <span className={`flex-1 ${done ? 'line-through text-ink/40' : ''}`}>{t.title}</span>
+                  {isIelts && (
+                    <input
+                      type="number"
+                      min="0"
+                      placeholder={String(t.defaultMinutes ?? '')}
+                      value={state.timeLog?.[dateKey]?.[t.id] ?? ''}
+                      onChange={(e) => setMinutes(t, e.target.value)}
+                      className="w-16 px-2 py-1 rounded-full border border-black/10 text-xs tabular-nums text-right bg-white"
+                      title="minutes"
+                    />
+                  )}
+                  <span className="text-xs text-gold font-semibold w-14 text-right shrink-0">+{t.xp} XP</span>
+                </div>
+
+                <details className="mt-1.5">
+                  <summary className="text-[11px] text-ink/50 cursor-pointer">details</summary>
+                  <AutoTextarea
+                    value={note}
+                    onChange={(e) => setDetails(t, e.target.value)}
+                    className="mt-1"
                   />
-                )}
-                <span className="text-xs text-gold font-semibold w-14 text-right shrink-0">+{t.xp} XP</span>
+                </details>
               </li>
             )
           })}

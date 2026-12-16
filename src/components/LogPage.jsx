@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { todayKey } from '../lib/storage'
+import AutoTextarea from './AutoTextarea'
 
 export default function LogPage({ title, subtitle, logKey, state, setState }) {
   const [openDay, setOpenDay] = useState(null)
@@ -94,7 +95,6 @@ export default function LogPage({ title, subtitle, logKey, state, setState }) {
       <h1 className="font-display text-3xl md:text-4xl">{title}</h1>
       {subtitle && <p className="text-ink/70 text-sm md:text-base">{subtitle}</p>}
 
-      {/* Сегодня — быстрое добавление */}
       <div className="card">
         <h3 className="font-display text-xl mb-2">Today</h3>
         <p className="text-xs text-ink/50 mb-2">Add a quick entry for today.</p>
@@ -139,12 +139,10 @@ export default function LogPage({ title, subtitle, logKey, state, setState }) {
                 </div>
                 <details className="mt-2">
                   <summary className="text-xs text-ink/50 cursor-pointer">details</summary>
-                  <textarea
+                  <AutoTextarea
                     value={e.details ?? ''}
                     onChange={(ev) => updateEntry(today, e.id, { details: ev.target.value })}
-                    placeholder="links, notes, what exactly…"
-                    rows={3}
-                    className="w-full mt-1 px-3 py-2 rounded-xl border border-black/10 text-sm bg-white"
+                    className="mt-1"
                   />
                 </details>
               </li>
@@ -153,7 +151,6 @@ export default function LogPage({ title, subtitle, logKey, state, setState }) {
         )}
       </div>
 
-      {/* Сводка */}
       <div className="card py-4">
         <h3 className="font-display text-lg mb-2">Summary</h3>
         <div className="grid grid-cols-3 gap-3 text-sm">
@@ -172,7 +169,6 @@ export default function LogPage({ title, subtitle, logKey, state, setState }) {
         </div>
       </div>
 
-      {/* Календарь */}
       <div className="card">
         <div className="flex items-center justify-between mb-3">
           <button className="btn-ghost text-xs" onClick={() => setOffset((o) => o - 1)}>← prev</button>
@@ -203,7 +199,6 @@ export default function LogPage({ title, subtitle, logKey, state, setState }) {
         </div>
       </div>
 
-      {/* Модалка дня */}
       {openDay && (
         <div className="fixed inset-0 bg-black/40 z-50 flex items-end md:items-center justify-center p-0 md:p-6">
           <div className="bg-paper rounded-t-3xl md:rounded-3xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-4 md:p-6">
@@ -232,12 +227,10 @@ export default function LogPage({ title, subtitle, logKey, state, setState }) {
                   </div>
                   <details className="mt-2">
                     <summary className="text-xs text-ink/50 cursor-pointer">details</summary>
-                    <textarea
+                    <AutoTextarea
                       value={e.details ?? ''}
                       onChange={(ev) => updateEntry(openDay, e.id, { details: ev.target.value })}
-                      placeholder="links, notes, what exactly…"
-                      rows={3}
-                      className="w-full mt-1 px-3 py-2 rounded-xl border border-black/10 text-sm bg-white"
+                      className="mt-1"
                     />
                   </details>
                 </li>
