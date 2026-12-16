@@ -2,14 +2,14 @@ import { fmtDateKey } from '../lib/date'
 import { dayStats } from '../lib/monthStats'
 import { Link } from 'react-router-dom'
 
-export default function CalendarHeatmap({ dayLog, onOpenDay }) {
+export default function CalendarHeatmap({ dayLog, schedule, onOpenDay }) {
   const days = []
   const today = new Date()
   for (let i = 27; i >= 0; i--) {
     const d = new Date(today)
     d.setDate(d.getDate() - i)
     const key = d.toISOString().slice(0, 10)
-    const { ieltsPct, dayPct } = dayStats(dayLog, d)
+    const { ieltsPct, dayPct } = dayStats(dayLog, d, schedule)
     days.push({ key, ieltsPct, dayPct, date: d })
   }
 
@@ -38,7 +38,7 @@ export default function CalendarHeatmap({ dayLog, onOpenDay }) {
           )
         })}
       </div>
-      <p className="text-[10px] text-ink/40 mt-2">В ячейке: IELTS % / day %. Клик — открыть день.</p>
+      <p className="text-[10px] text-ink/40 mt-2">In a cell: IELTS % / day %. Click — open day.</p>
     </div>
   )
 }

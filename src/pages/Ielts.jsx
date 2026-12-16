@@ -1,41 +1,91 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import TaskList from '../components/TaskList'
-import { IELTS_DAILY_TASKS, REVIEW_HINT } from '../data/tasks'
-import { getMockTasks, getExtraTask } from '../data/schedule'
+import ScheduleModal from '../components/ScheduleModal'
+import { IELTS_DAILY_TASKS, DAILY_SCHOOL, REVIEW_HINT } from '../data/tasks'
+import { getTodayScheduleTasks } from '../data/schedule'
 import { getCurrentTheme } from '../data/themes'
 import { getDueItems, getReviewInfo } from '../lib/spacing'
-import { todayKey, addCollocation, markCollocationReviewed, setTaskLink } from '../lib/storage'
+import { todayKey, addCollocation, markCollocationReviewed, setTaskLink, syncIeltsBasic } from '../lib/storage'
 import { fmtDayMonth, fmtDateKey } from '../lib/date'
-import { countFullIeltsDaysThisMonth, dayMinutes, weekMinutes, monthMinutes, totalMinutes, fmtDuration } from '../lib/monthStats'
+import {
+  countFullIeltsDaysThisMonth,
+  dayMinutesDone, dayMinutesPlanned,
+  weekMinutesDone, monthMinutesDone, totalMinutesDone,
+  fmtDuration,
+} from '../lib/monthStats'
 
 export default function Ielts({ state, setState }) {
   const key = todayKey()
   const weekday = new Date().getDay()
   const doneIds = state.dayLog[key]?.done ?? []
 
-  const mockTasks = getMockTasks(weekday, key)
-  const extraTask = getExtraTask(weekday, key)
+  const [scheduleOpen, setScheduleOpen] = useState(false)
+
+  const scheduledTasks = getTodayScheduleTasks(weekday, key, state.schedule)
 
   const { theme, isReview } = getCurrentTheme()
   const themeLabel = isReview ? 'review' : theme.title
 
-  const fullIeltsDays = countFullIeltsDaysThisMonth(state.dayLog)
+  const fullIeltsDays = countFullIeltsDaysThisMonth(state.dayLog, new Date(), state.schedule)
+
+  const allTasks = useMemo(() => [
+    ...IELTS_DAILY_TASKS,
+    ...scheduledTasks,
+    ...DAILY_SCHOOL,
+  ], [scheduledTasks])
 
   const toggle = (task) => {
     setState((prev) => {
       const log = { ...prev.dayLog }
-      const cur = new Set(log[key]?.done ?? [])
+      const before = new Set(log[key]?.done ?? [])
+      const cur = new Set(before)
+      const autoMarkedBefore = prev.basicAutoMarked?.[key] ?? []
+
+      if (cur.has(task.id)) cur.delete(task.id)
+      else cur.add(task.id)
+
+      const { autoMarked } = syncIeltsBasic(cur, task, autoMarkedBefore)
+
       let deltaXp = 0
-      if (cur.has(task.id)) { cur.delete(task.id); deltaXp = -task.xp }
-      else { cur.add(task.id); deltaXp = task.xp }
+      let deltaCoins = 0
+      const seen = new Set()
+      for (const t of allTasks) {
+        if (seen.has(t.id)) continue
+        seen.add(t.id)
+        const was = before.has(t.id)
+        const now = cur.has(t.id)
+        if (was !== now) {
+          if (now) { deltaXp += t.xp; deltaCoins += t.coins ?? 0 }
+          else { deltaXp -= t.xp; deltaCoins -= t.coins ?? 0 }
+        }
+      }
+
       log[key] = { done: [...cur] }
-      return { ...prev, dayLog: log, xp: Math.max(0, prev.xp + deltaXp) }
+      return {
+        ...prev,
+        dayLog: log,
+        xp: Math.max(0, prev.xp + deltaXp),
+        coins: Math.max(0, prev.coins + deltaCoins),
+        basicAutoMarked: { ...(prev.basicAutoMarked ?? {}), [key]: autoMarked },
+      }
     })
   }
 
   const onAddCollocation = () => setState((prev) => addCollocation(prev))
   const onMarkCollocationReviewed = (id) => setState((prev) => markCollocationReviewed(prev, id))
   const onSaveLink = (dateKey, taskId, patch) => setState((prev) => setTaskLink(prev, dateKey, taskId, patch))
+
+  const setMinutes = (taskId, value) => {
+    const n = parseInt(value, 10)
+    setState((prev) => {
+      const tl = { ...prev.timeLog }
+      const day = { ...(tl[key] ?? {}) }
+      if (Number.isNaN(n) || n < 0) delete day[taskId]
+      else day[taskId] = n
+      tl[key] = day
+      return { ...prev, timeLog: tl }
+    })
+  }
 
   const dueCollocations = useMemo(() => getDueItems(state.collocations), [state.collocations])
 
@@ -55,9 +105,14 @@ export default function Ielts({ state, setState }) {
     <div className="p-4 md:p-8 space-y-4 md:space-y-6">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
         <h1 className="font-display text-3xl md:text-4xl">IELTS</h1>
-        <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-paper border border-black/5 text-sm self-start md:self-auto">
-          <span className="font-display text-lg text-moss">{fullIeltsDays}</span>
-          <span>🔥 full IELTS days this month</span>
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-paper border border-black/5 text-sm">
+            <span className="font-display text-lg text-moss">{fullIeltsDays}</span>
+            <span>🔥 full IELTS days this month</span>
+          </div>
+          <button className="btn-ghost text-xs" onClick={() => setScheduleOpen(true)}>
+            Schedule
+          </button>
         </div>
       </div>
 
@@ -66,14 +121,26 @@ export default function Ielts({ state, setState }) {
         <span className="ml-2 text-xs text-ink/50">{REVIEW_HINT}</span>
       </p>
 
-      {/* Время */}
       <div className="card py-4">
         <h3 className="font-display text-lg mb-2">Time on IELTS</h3>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
-          <div><span className="text-ink/50 text-xs block">Today</span><b>{fmtDuration(dayMinutes(now, state.timeLog))}</b></div>
-          <div><span className="text-ink/50 text-xs block">This week</span><b>{fmtDuration(weekMinutes(now, state.timeLog))}</b></div>
-          <div><span className="text-ink/50 text-xs block">This month</span><b>{fmtDuration(monthMinutes(now, state.timeLog))}</b></div>
-          <div><span className="text-ink/50 text-xs block">Total</span><b>{fmtDuration(totalMinutes(state.timeLog))}</b></div>
+          <div>
+            <span className="text-ink/50 text-xs block">Today</span>
+            <b>{fmtDuration(dayMinutesDone(now, state.timeLog, state.dayLog, state.schedule))}</b>
+            <span className="text-ink/40"> / {fmtDuration(dayMinutesPlanned(now, state.timeLog, state.schedule))}</span>
+          </div>
+          <div>
+            <span className="text-ink/50 text-xs block">This week</span>
+            <b>{fmtDuration(weekMinutesDone(now, state.timeLog, state.dayLog, state.schedule))}</b>
+          </div>
+          <div>
+            <span className="text-ink/50 text-xs block">This month</span>
+            <b>{fmtDuration(monthMinutesDone(now, state.timeLog, state.dayLog, state.schedule))}</b>
+          </div>
+          <div>
+            <span className="text-ink/50 text-xs block">Total</span>
+            <b>{fmtDuration(totalMinutesDone(state.timeLog, state.dayLog, state.schedule))}</b>
+          </div>
         </div>
       </div>
 
@@ -89,17 +156,7 @@ export default function Ielts({ state, setState }) {
         onMarkCollocationReviewed={onMarkCollocationReviewed}
         collocations={state.collocations}
         timeLog={state.timeLog}
-        onSetMinutes={(taskId, value) => {
-          const n = parseInt(value, 10)
-          setState((prev) => {
-            const tl = { ...prev.timeLog }
-            const day = { ...(tl[key] ?? {}) }
-            if (Number.isNaN(n) || n < 0) delete day[taskId]
-            else day[taskId] = n
-            tl[key] = day
-            return { ...prev, timeLog: tl }
-          })
-        }}
+        onSetMinutes={setMinutes}
       />
 
       <TaskList
@@ -111,44 +168,23 @@ export default function Ielts({ state, setState }) {
         dateKey={key}
         onSaveLink={onSaveLink}
         timeLog={state.timeLog}
-        onSetMinutes={(taskId, value) => {
-          const n = parseInt(value, 10)
-          setState((prev) => {
-            const tl = { ...prev.timeLog }
-            const day = { ...(tl[key] ?? {}) }
-            if (Number.isNaN(n) || n < 0) delete day[taskId]
-            else day[taskId] = n
-            tl[key] = day
-            return { ...prev, timeLog: tl }
-          })
-        }}
+        onSetMinutes={setMinutes}
       />
 
-      {(mockTasks.length > 0 || extraTask) && (
+      {scheduledTasks.length > 0 && (
         <TaskList
           title="Scheduled for today"
-          tasks={[...mockTasks, ...(extraTask ? [extraTask] : [])]}
+          tasks={scheduledTasks}
           doneIds={doneIds}
           onToggle={toggle}
           links={state.links}
           dateKey={key}
           onSaveLink={onSaveLink}
           timeLog={state.timeLog}
-          onSetMinutes={(taskId, value) => {
-            const n = parseInt(value, 10)
-            setState((prev) => {
-              const tl = { ...prev.timeLog }
-              const day = { ...(tl[key] ?? {}) }
-              if (Number.isNaN(n) || n < 0) delete day[taskId]
-              else day[taskId] = n
-              tl[key] = day
-              return { ...prev, timeLog: tl }
-            })
-          }}
+          onSetMinutes={setMinutes}
         />
       )}
 
-      {/* Коллокации */}
       <div className="card">
         <div className="flex items-baseline justify-between">
           <h3 className="font-display text-xl">Collocations: spaced repetition</h3>
@@ -208,6 +244,14 @@ export default function Ielts({ state, setState }) {
             ))}
           </ul>
         </div>
+      )}
+
+      {scheduleOpen && (
+        <ScheduleModal
+          schedule={state.schedule}
+          onChange={(sched) => setState((prev) => ({ ...prev, schedule: sched }))}
+          onClose={() => setScheduleOpen(false)}
+        />
       )}
     </div>
   )

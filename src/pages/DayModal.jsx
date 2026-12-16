@@ -4,8 +4,8 @@ import { fmtDateKey } from '../lib/date'
 export default function DayModal({ dateKey, state, setState, onClose }) {
   const date = new Date(dateKey + 'T00:00:00')
   const doneIds = state.dayLog[dateKey]?.done ?? []
-  const allTasks = getDayTasks(date)
-  const ieltsIds = new Set(getDayIeltsTasks(date).map((t) => t.id))
+  const allTasks = getDayTasks(date, state.schedule)
+  const ieltsIds = new Set(getDayIeltsTasks(date, state.schedule).map((t) => t.id))
 
   const toggle = (task) => {
     setState((prev) => {
@@ -66,7 +66,7 @@ export default function DayModal({ dateKey, state, setState, onClose }) {
                     placeholder={String(t.defaultMinutes ?? '')}
                     value={state.timeLog?.[dateKey]?.[t.id] ?? ''}
                     onChange={(e) => setMinutes(t, e.target.value)}
-                    className="w-16 px-2 py-1 rounded-full border border-black/10 text-xs tabular-nums"
+                    className="w-16 px-2 py-1 rounded-full border border-black/10 text-xs tabular-nums text-right bg-white"
                     title="minutes"
                   />
                 )}
@@ -78,7 +78,7 @@ export default function DayModal({ dateKey, state, setState, onClose }) {
 
         <p className="text-xs text-ink/50 mt-3">
           IELTS time for this day: {fmtDuration(
-            getDayIeltsTasks(date).reduce(
+            getDayIeltsTasks(date, state.schedule).reduce(
               (s, t) => s + minutesForTask(t, state.timeLog, dateKey), 0
             )
           )}

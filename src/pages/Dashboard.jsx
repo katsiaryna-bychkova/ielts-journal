@@ -7,25 +7,30 @@ import DayProgress from '../components/DayProgress'
 import RewardShop from '../components/RewardShop'
 import HanjinCard from '../components/HanjinCard'
 import ThemeFocus from '../components/ThemeFocus'
+import ImportantToday from '../components/ImportantToday'
 import DayModal from './DayModal'
 import { DAILY_SCHOOL, IELTS_DAILY_TASKS } from '../data/tasks'
-import { getMockTasks, getExtraTask } from '../data/schedule'
-import { todayKey } from '../lib/storage'
+import { getTodayScheduleTasks } from '../data/schedule'
+import { todayKey, syncIeltsBasic } from '../lib/storage'
 import { COINS_DAY_FULL, COINS_IELTS_FULL } from '../lib/game'
 import { countFullDaysThisMonth } from '../lib/monthStats'
+
+const COINS_TASK = 1
+const COINS_EXTRA_FULL = 10
+const COINS_SCHEDULED_FULL = 10
+const COINS_LIFE_FULL = 10
 
 export default function Dashboard({ state, setState }) {
   const key = todayKey()
   const doneIds = state.dayLog[key]?.done ?? []
   const wd = new Date().getDay()
-
   const [openDay, setOpenDay] = useState(null)
 
   const ieltsBasicTasks = useMemo(() => IELTS_DAILY_TASKS.filter((t) => !t.extra), [])
   const ieltsExtraTasks = useMemo(() => {
-    const dyn = [...getMockTasks(wd, key), getExtraTask(wd, key)].filter(Boolean)
+    const dyn = getTodayScheduleTasks(wd, key, state.schedule)
     return [...IELTS_DAILY_TASKS.filter((t) => t.extra), ...dyn]
-  }, [wd, key])
+  }, [wd, key, state.schedule])
 
   const ieltsAllTasks = useMemo(
     () => [...ieltsBasicTasks, ...ieltsExtraTasks],
@@ -33,52 +38,109 @@ export default function Dashboard({ state, setState }) {
   )
   const dayTasks = useMemo(() => [...ieltsAllTasks, ...DAILY_SCHOOL], [ieltsAllTasks])
 
+  const extraTasks = useMemo(() => IELTS_DAILY_TASKS.filter((t) => t.extra), [])
+  const scheduledTasks = useMemo(() => getTodayScheduleTasks(wd, key, state.schedule), [wd, key, state.schedule])
+
   const doneDayCount = dayTasks.filter((t) => doneIds.includes(t.id)).length
   const totalDayCount = dayTasks.length
 
   const isIeltsFull = ieltsAllTasks.every((t) => doneIds.includes(t.id))
   const isDayFull = dayTasks.every((t) => doneIds.includes(t.id))
 
+  const isExtraFull = extraTasks.length > 0 && extraTasks.every((t) => doneIds.includes(t.id))
+  const isScheduledFull = scheduledTasks.length > 0 && scheduledTasks.every((t) => doneIds.includes(t.id))
+
   const claims = state.rewardClaims[key] ?? {}
+
+  const todayCareerMin = (state.careerLog?.[key]?.entries ?? []).reduce((s, e) => s + (e.minutes ?? 0), 0)
+  const todayAdmissionMin = (state.admissionLog?.[key]?.entries ?? []).reduce((s, e) => s + (e.minutes ?? 0), 0)
+  const isCareerFull = todayCareerMin >= 180
+  const isAdmissionFull = todayAdmissionMin >= 180
 
   useEffect(() => {
     setState((prev) => {
       const cur = prev.rewardClaims[key] ?? {}
-      let addedCoins = 0
+      let added = 0
       const next = { ...cur }
-      if (isIeltsFull && !cur.ieltsFull) { next.ieltsFull = true; addedCoins += COINS_IELTS_FULL }
-      if (isDayFull && !cur.dayFull) { next.dayFull = true; addedCoins += COINS_DAY_FULL }
-      if (addedCoins === 0) return prev
+
+      if (isIeltsFull && !cur.ieltsFull) { next.ieltsFull = true; added += COINS_IELTS_FULL }
+      if (isDayFull && !cur.dayFull) { next.dayFull = true; added += COINS_DAY_FULL }
+      if (isExtraFull && !cur.extraFull) { next.extraFull = true; added += COINS_EXTRA_FULL }
+      if (isScheduledFull && !cur.scheduledFull) { next.scheduledFull = true; added += COINS_SCHEDULED_FULL }
+      if (isCareerFull && !cur.careerFull) { next.careerFull = true; added += COINS_LIFE_FULL }
+      if (isAdmissionFull && !cur.admissionFull) { next.admissionFull = true; added += COINS_LIFE_FULL }
+
+      if (added === 0) return prev
+
       return {
         ...prev,
-        coins: prev.coins + addedCoins,
+        coins: prev.coins + added,
         rewardClaims: { ...prev.rewardClaims, [key]: next },
         streak: prev.streak + (isDayFull && !cur.dayFull ? 1 : 0),
         lastActiveDate: key,
       }
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isIeltsFull, isDayFull])
+  }, [isIeltsFull, isDayFull, isExtraFull, isScheduledFull, isCareerFull, isAdmissionFull])
 
   const toggle = (task) => {
     setState((prev) => {
       const log = { ...prev.dayLog }
-      const cur = new Set(log[key]?.done ?? [])
-      let deltaXp = 0
-      let deltaCoins = 0
-      if (cur.has(task.id)) {
-        cur.delete(task.id); deltaXp = -task.xp; deltaCoins = -(task.coins ?? 0)
-      } else {
-        cur.add(task.id); deltaXp = task.xp; deltaCoins = task.coins ?? 0
+      const before = new Set(log[key]?.done ?? [])
+      const cur = new Set(before)
+      const autoMarkedBefore = prev.basicAutoMarked?.[key] ?? []
+
+      if (cur.has(task.id)) cur.delete(task.id)
+      else cur.add(task.id)
+
+      const { autoMarked } = syncIeltsBasic(cur, task, autoMarkedBefore)
+
+      let deltaXp = 0, deltaCoins = 0
+      const allTasks = [...dayTasks, ...IELTS_DAILY_TASKS]
+      const seen = new Set()
+      for (const t of allTasks) {
+        if (seen.has(t.id)) continue
+        seen.add(t.id)
+        const was = before.has(t.id)
+        const now = cur.has(t.id)
+        if (was !== now) {
+          if (now) { deltaXp += t.xp; deltaCoins += t.coins ?? 0 }
+          else { deltaXp -= t.xp; deltaCoins -= t.coins ?? 0 }
+        }
       }
+
+      const rewarded = { ...(prev.dailySchoolReward ?? {}) }
+      const todayRewarded = new Set(rewarded[key] ?? [])
+      const schoolIds = DAILY_SCHOOL.map((t) => t.id)
+      let extraSchoolCoins = 0
+
+      if (schoolIds.includes(task.id)) {
+        const nowFull = DAILY_SCHOOL.every((t) => cur.has(t.id))
+        const wasFull = DAILY_SCHOOL.every((t) => before.has(t.id))
+        if (!wasFull && !nowFull && cur.has(task.id) && !todayRewarded.has(task.id)) {
+          extraSchoolCoins += COINS_TASK
+          todayRewarded.add(task.id)
+        }
+      }
+      rewarded[key] = [...todayRewarded]
+
       log[key] = { done: [...cur] }
       return {
         ...prev,
         dayLog: log,
         xp: Math.max(0, prev.xp + deltaXp),
-        coins: Math.max(0, prev.coins + deltaCoins),
+        coins: Math.max(0, prev.coins + deltaCoins + extraSchoolCoins),
+        basicAutoMarked: { ...(prev.basicAutoMarked ?? {}), [key]: autoMarked },
+        dailySchoolReward: rewarded,
       }
     })
+  }
+
+  const toggleTaskDone = (id) => {
+    setState((prev) => ({
+      ...prev,
+      tasks: (prev.tasks ?? []).map((t) => (t.id === id ? { ...t, done: !t.done } : t)),
+    }))
   }
 
   const buyReward = (reward) => {
@@ -89,35 +151,13 @@ export default function Dashboard({ state, setState }) {
         coins: prev.coins - reward.cost,
         purchases: [
           ...prev.purchases,
-          {
-            id: crypto.randomUUID(),
-            rewardId: reward.id,
-            title: reward.title,
-            cost: reward.cost,
-            boughtAt: new Date().toISOString(),
-          },
+          { id: crypto.randomUUID(), rewardId: reward.id, title: reward.title, cost: reward.cost, boughtAt: new Date().toISOString() },
         ],
       }
     })
   }
 
-  const fullDaysThisMonth = countFullDaysThisMonth(state.dayLog)
-
-  const dailyRewards = (
-    <div className="card py-4">
-      <h3 className="font-display text-lg mb-2">Daily rewards</h3>
-      <ul className="space-y-1.5 text-sm">
-        <li className="flex items-center gap-2">
-          <span className={`w-2.5 h-2.5 rounded-full ${claims.ieltsFull ? 'bg-moss' : 'bg-sage/50'}`} />
-          All IELTS tasks → <b>+{COINS_IELTS_FULL} 🪙</b>
-        </li>
-        <li className="flex items-center gap-2">
-          <span className={`w-2.5 h-2.5 rounded-full ${claims.dayFull ? 'bg-moss' : 'bg-sage/50'}`} />
-          All day tasks → <b>+{COINS_DAY_FULL} 🪙</b>
-        </li>
-      </ul>
-    </div>
-  )
+  const fullDaysThisMonth = countFullDaysThisMonth(state.dayLog, new Date(), state.schedule)
 
   return (
     <div className="p-4 md:p-8 space-y-4 md:space-y-6">
@@ -142,6 +182,7 @@ export default function Dashboard({ state, setState }) {
           doneCount={doneDayCount}
           totalCount={totalDayCount}
           claimedToday={!!claims.dayFull}
+          ieltsClaimed={!!claims.ieltsFull}
         />
         <IeltsProgress
           currentBand={state.currentBand}
@@ -150,25 +191,23 @@ export default function Dashboard({ state, setState }) {
         />
       </div>
 
-      {/* МОБИЛЬНАЯ ВЕРСИЯ */}
       <div className="flex flex-col gap-4 md:gap-6 lg:hidden">
         <ThemeFocus />
+        <ImportantToday tasks={state.tasks} recurring={state.recurring} onToggle={toggleTaskDone} />
         <HabitList tasks={DAILY_SCHOOL} doneIds={doneIds} onToggle={toggle} />
         <HanjinCard />
         <RewardShop coins={state.coins} purchases={state.purchases} onBuy={buyReward} />
-        {dailyRewards}
-        <CalendarHeatmap dayLog={state.dayLog} onOpenDay={setOpenDay} />
+        <CalendarHeatmap dayLog={state.dayLog} schedule={state.schedule} onOpenDay={setOpenDay} />
       </div>
 
-      {/* ДЕСКТОПНАЯ ВЕРСИЯ */}
       <div className="hidden lg:grid lg:grid-cols-3 lg:gap-6 lg:items-start">
         <div className="lg:col-span-2 space-y-6">
           <div className="grid grid-cols-2 gap-6">
-            {dailyRewards}
+            <ImportantToday tasks={state.tasks} recurring={state.recurring} onToggle={toggleTaskDone} />
             <ThemeFocus />
           </div>
           <HabitList tasks={DAILY_SCHOOL} doneIds={doneIds} onToggle={toggle} />
-          <CalendarHeatmap dayLog={state.dayLog} onOpenDay={setOpenDay} />
+          <CalendarHeatmap dayLog={state.dayLog} schedule={state.schedule} onOpenDay={setOpenDay} />
         </div>
         <aside className="space-y-6">
           <HanjinCard />
@@ -177,12 +216,7 @@ export default function Dashboard({ state, setState }) {
       </div>
 
       {openDay && (
-        <DayModal
-          dateKey={openDay}
-          state={state}
-          setState={setState}
-          onClose={() => setOpenDay(null)}
-        />
+        <DayModal dateKey={openDay} state={state} setState={setState} onClose={() => setOpenDay(null)} />
       )}
     </div>
   )

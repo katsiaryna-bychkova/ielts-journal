@@ -1,17 +1,3 @@
-// Ротация моков: 2 полных (L,R,W,S) + 1 раз L+S
-export function getMockOfTheDay(weekday) {
-  const rotations = [
-    ['listening', 'reading', 'writing', 'speaking'], // Mon
-    null,
-    ['listening', 'speaking'],                       // Wed
-    null,
-    ['listening', 'reading', 'writing', 'speaking'], // Fri
-    null,
-    null,
-  ]
-  return rotations[weekday] ?? null
-}
-
 export const MOCK_LABELS = {
   listening: 'Listening mock + review',
   reading: 'Reading mock + review',
@@ -19,21 +5,11 @@ export const MOCK_LABELS = {
   speaking: 'Speaking mock + review',
 }
 
-// Дефолтное время по частям мока (mock + разбор)
 export const MOCK_MINUTES = {
-  listening: 60, // 30 + 30
-  reading: 90,   // 60 + 30
-  writing: 90,   // 60 + 30
-  speaking: 45,  // 15 + 30
-}
-
-// Допы по дням недели (грамматика, разборы секций, разбор райтинга 1/2)
-export const EXTRA_BY_WEEKDAY = {
-  1: 'grammar',
-  2: 'reading-section-review',
-  4: 'writing-task-1',
-  5: 'listening-section-review',
-  6: 'writing-task-2',
+  listening: 60,
+  reading: 90,
+  writing: 90,
+  speaking: 45,
 }
 
 export const EXTRA_LABELS = {
@@ -52,6 +28,41 @@ export const EXTRA_MINUTES = {
   'writing-task-2': 60,
 }
 
+export const MAX_COUNT = {
+  'extra-grammar': 2,
+}
+
+export const DEFAULT_SCHEDULE = {
+  1: [
+    { id: 'mock-listening', title: MOCK_LABELS.listening, defaultMinutes: MOCK_MINUTES.listening },
+    { id: 'mock-reading', title: MOCK_LABELS.reading, defaultMinutes: MOCK_MINUTES.reading },
+    { id: 'mock-writing', title: MOCK_LABELS.writing, defaultMinutes: MOCK_MINUTES.writing },
+    { id: 'mock-speaking', title: MOCK_LABELS.speaking, defaultMinutes: MOCK_MINUTES.speaking },
+    { id: 'extra-grammar', title: `Extra: ${EXTRA_LABELS.grammar}`, defaultMinutes: EXTRA_MINUTES.grammar },
+  ],
+  2: [
+    { id: 'extra-reading-section-review', title: `Extra: ${EXTRA_LABELS['reading-section-review']}`, defaultMinutes: EXTRA_MINUTES['reading-section-review'] },
+  ],
+  3: [
+    { id: 'mock-listening', title: MOCK_LABELS.listening, defaultMinutes: MOCK_MINUTES.listening },
+    { id: 'mock-speaking', title: MOCK_LABELS.speaking, defaultMinutes: MOCK_MINUTES.speaking },
+  ],
+  4: [],
+  5: [
+    { id: 'mock-listening', title: MOCK_LABELS.listening, defaultMinutes: MOCK_MINUTES.listening },
+    { id: 'mock-reading', title: MOCK_LABELS.reading, defaultMinutes: MOCK_MINUTES.reading },
+    { id: 'mock-writing', title: MOCK_LABELS.writing, defaultMinutes: MOCK_MINUTES.writing },
+    { id: 'mock-speaking', title: MOCK_LABELS.speaking, defaultMinutes: MOCK_MINUTES.speaking },
+    { id: 'extra-writing-task-1', title: `Extra: ${EXTRA_LABELS['writing-task-1']}`, defaultMinutes: EXTRA_MINUTES['writing-task-1'] },
+  ],
+  6: [
+    { id: 'extra-listening-section-review', title: `Extra: ${EXTRA_LABELS['listening-section-review']}`, defaultMinutes: EXTRA_MINUTES['listening-section-review'] },
+    { id: 'extra-writing-task-2', title: `Extra: ${EXTRA_LABELS['writing-task-2']}`, defaultMinutes: EXTRA_MINUTES['writing-task-2'] },
+    { id: 'extra-grammar', title: `Extra: ${EXTRA_LABELS.grammar}`, defaultMinutes: EXTRA_MINUTES.grammar },
+  ],
+  0: [],
+}
+
 export const LIFE_BY_WEEKDAY = {
   1: ['gym'],
   3: ['interviews'],
@@ -61,29 +72,13 @@ export const LIFE_BY_WEEKDAY = {
   0: ['admission'],
 }
 
-// Возвращает задачи мока на день (каждая — отдельная с defaultMinutes)
-export function getMockTasks(weekday, dateKey) {
-  const parts = getMockOfTheDay(weekday)
-  if (!parts) return []
-  return parts.map((p) => ({
-    id: `mock-${p}-${dateKey}`,
-    title: MOCK_LABELS[p],
+export function getTodayScheduleTasks(weekday, dateKey, customSchedule) {
+  const sched = customSchedule ?? DEFAULT_SCHEDULE
+  const list = sched?.[weekday] ?? []
+  return list.map((item, idx) => ({
+    ...item,
+    id: `${item.uid ?? item.id}-${idx}-${dateKey}`,
     xp: 40,
     kind: 'checkbox',
-    defaultMinutes: MOCK_MINUTES[p],
-    meta: { mockPart: p },
   }))
-}
-
-export function getExtraTask(weekday, dateKey) {
-  const extra = EXTRA_BY_WEEKDAY[weekday]
-  if (!extra) return null
-  return {
-    id: `extra-${extra}-${dateKey}`,
-    title: `Extra: ${EXTRA_LABELS[extra] ?? extra}`,
-    xp: 40,
-    kind: 'checkbox',
-    defaultMinutes: EXTRA_MINUTES[extra] ?? 60,
-    meta: { extra },
-  }
 }

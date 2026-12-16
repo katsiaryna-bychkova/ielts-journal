@@ -1,20 +1,31 @@
 import { useState } from 'react'
-import { minutesForTask } from '../lib/monthStats'
+import { minutesForTask, fmtDuration } from '../lib/monthStats'
 
 export default function TaskList({
   title, tasks, doneIds, onToggle, links = {}, dateKey,
   onSaveLink, onAddCollocation, onMarkCollocationReviewed, collocations = [],
   timeLog, onSetMinutes,
 }) {
+  const doneMinutes = tasks
+    .filter((t) => doneIds.includes(t.id))
+    .reduce((s, t) => s + minutesForTask(t, timeLog, dateKey), 0)
+  const totalMinutes = tasks.reduce((s, t) => s + minutesForTask(t, timeLog, dateKey), 0)
+
   return (
     <div className="card">
-      <h3 className="font-display text-xl mb-3">{title}</h3>
+      <div className="flex items-baseline justify-between mb-3">
+        <h3 className="font-display text-xl">{title}</h3>
+        <span className="text-xs whitespace-nowrap">
+          <b className="text-ink">{fmtDuration(doneMinutes)}</b>
+          <span className="text-ink/40"> / {fmtDuration(totalMinutes)}</span>
+        </span>
+      </div>
+
       <ul className="space-y-3">
         {tasks.map((t) => {
           const done = doneIds.includes(t.id)
           const link = links[dateKey]?.[t.id] ?? {}
           const [open, setOpen] = useState(false)
-          const mins = minutesForTask(t, timeLog, dateKey)
           return (
             <li key={t.id} className="rounded-2xl border border-black/5 p-3">
               <div className="flex items-center gap-3">
@@ -26,36 +37,42 @@ export default function TaskList({
                 >
                   {done ? '✓' : ''}
                 </button>
-                <span className={`flex-1 min-w-0 ${done ? 'line-through text-ink/40' : ''}`}>{t.title}</span>
+
+                <span className={`flex-1 min-w-0 truncate ${done ? 'line-through text-ink/40' : ''}`}>
+                  {t.title}
+                </span>
 
                 {t.defaultMinutes != null && (
-                  <span className="flex items-center gap-1 shrink-0">
+                  <span className="flex items-center gap-1 shrink-0 w-[88px] justify-end">
                     <input
                       type="number"
                       min="0"
                       placeholder={String(t.defaultMinutes)}
                       value={timeLog?.[dateKey]?.[t.id] ?? ''}
                       onChange={(e) => onSetMinutes?.(t.id, e.target.value)}
-                      className="w-14 px-2 py-1 rounded-full border border-black/10 text-xs tabular-nums text-right"
-                      title="minutes (leave empty to use default)"
+                      className="w-14 px-2 py-1 rounded-full border border-black/10 text-xs tabular-nums text-right bg-white"
+                      title="minutes (empty = default)"
                     />
                     <span className="text-[10px] text-ink/40">min</span>
                   </span>
                 )}
 
-                <span className="text-xs text-gold font-semibold shrink-0">+{t.xp} XP</span>
+                <span className="text-xs text-gold font-semibold shrink-0 w-16 text-right tabular-nums">
+                  +{t.xp} XP
+                </span>
 
-                {t.kind === 'link' && (
-                  <button className="btn-ghost text-xs shrink-0" onClick={() => setOpen((v) => !v)}>
-                    {link.url || link.note ? 'edit link' : 'add link'}
-                  </button>
-                )}
-
-                {t.kind === 'collocations' && (
-                  <button className="btn-ghost text-xs shrink-0" onClick={onAddCollocation}>
-                    + card learned
-                  </button>
-                )}
+                <span className="shrink-0 w-[100px] flex justify-end">
+                  {t.kind === 'link' && (
+                    <button className="btn-ghost text-xs" onClick={() => setOpen((v) => !v)}>
+                      {link.url || link.note ? 'edit link' : 'add link'}
+                    </button>
+                  )}
+                  {t.kind === 'collocations' && (
+                    <button className="btn-ghost text-xs" onClick={onAddCollocation}>
+                      + card
+                    </button>
+                  )}
+                </span>
               </div>
 
               {t.kind === 'link' && open && (
@@ -78,11 +95,12 @@ export default function TaskList({
               {t.kind === 'collocations-review' && (
                 <div className="mt-2 text-xs text-ink/50">
                   {collocations.length === 0
-                    ? 'No cards yet. Press "+ card learned" in the task above.'
+                    ? 'No cards yet. Press "+ card" in the task above.'
                     : 'Below — cards that are due for review.'}
                 </div>
               )}
-              {mins != null && t.defaultMinutes != null && !timeLog?.[dateKey]?.[t.id] && (
+
+              {t.defaultMinutes != null && !timeLog?.[dateKey]?.[t.id] && (
                 <div className="text-[10px] text-ink/30 mt-1">default: {t.defaultMinutes} min</div>
               )}
             </li>

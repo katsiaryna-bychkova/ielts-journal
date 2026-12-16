@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { fmtDateKey } from '../lib/date'
-import { dayStats, monthMinutes, fmtDuration } from '../lib/monthStats'
+import { dayStats, monthMinutesDone, fmtDuration } from '../lib/monthStats'
 import DayModal from './DayModal'
 
 export default function Months({ state, setState }) {
   const [openDay, setOpenDay] = useState(null)
-  const [offset, setOffset] = useState(0) // 0 = этот месяц, -1 = прошлый и т.д.
+  const [offset, setOffset] = useState(0)
 
   const cursor = useMemo(() => {
     const d = new Date()
@@ -22,11 +22,11 @@ export default function Months({ state, setState }) {
   for (let d = 1; d <= daysInMonth; d++) {
     const date = new Date(y, m, d)
     const key = date.toISOString().slice(0, 10)
-    const st = dayStats(state.dayLog, date)
+    const st = dayStats(state.dayLog, date, state.schedule)
     days.push({ key, date, ...st })
   }
 
-  const totalMin = monthMinutes(cursor, state.timeLog)
+  const totalMin = monthMinutesDone(cursor, state.timeLog, state.dayLog, state.schedule)
   const monthLabel = cursor.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
 
   return (
@@ -62,7 +62,7 @@ export default function Months({ state, setState }) {
         </div>
 
         <p className="text-xs text-ink/50 mt-3">
-          IELTS time this month: <b>{fmtDuration(totalMin)}</b>. Клик по дню — открыть и поправить.
+          IELTS time this month: <b>{fmtDuration(totalMin)}</b>. Click a day to open and edit.
         </p>
       </div>
 

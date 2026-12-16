@@ -5,10 +5,13 @@ import Dashboard from './pages/Dashboard'
 import Ielts from './pages/Ielts'
 import Korean from './pages/Korean'
 import Habits from './pages/Habits'
+import Tasks from './pages/Tasks'
+import Recurring from './pages/Recurring'
 import Career from './pages/Career'
 import Admission from './pages/Admission'
 import Months from './pages/Months'
 import KoreanPopUp from './components/KoreanPopUp'
+import Reminders from './components/Reminders'
 import LoginScreen from './components/LoginScreen'
 import { loadState, saveState, getCurrentUser } from './lib/storage'
 import { supabase } from './lib/supabase'
@@ -19,19 +22,13 @@ const IS_LOCAL = typeof window !== 'undefined' &&
 export default function App() {
   const [state, setState] = useState(null)
   const [user, setUser] = useState(IS_LOCAL ? { id: 'local' } : undefined)
-  const [page, setPage] = useState('dashboard')
   const [loading, setLoading] = useState(!IS_LOCAL)
 
   useEffect(() => {
     if (IS_LOCAL) {
-      // Локально: просто загружаем состояние из localStorage
-      loadState().then((s) => {
-        if (s) setState(s)
-        setLoading(false)
-      })
+      loadState().then((s) => { if (s) setState(s); setLoading(false) })
       return
     }
-
     let mounted = true
     async function init() {
       const u = await getCurrentUser()
@@ -40,18 +37,12 @@ export default function App() {
       setLoading(false)
     }
     init()
-
     const { data: sub } = supabase.auth.onAuthStateChange(async (_event, session) => {
       const u = session?.user ?? null
       setUser(u)
-      if (u) {
-        const s = await loadState()
-        if (s) setState(s)
-      } else {
-        setState(null)
-      }
+      if (u) { const s = await loadState(); if (s) setState(s) }
+      else setState(null)
     })
-
     return () => { mounted = false; sub.subscription.unsubscribe() }
   }, [])
 
@@ -73,20 +64,23 @@ export default function App() {
   return (
     <BrowserRouter>
       <div className="min-h-screen flex">
-        <Sidebar page={page} setPage={setPage} />
+        <Sidebar />
         <main className="flex-1 overflow-y-auto pb-20 md:pb-0">
           <Routes>
             <Route path="/" element={state && <Dashboard state={state} setState={setState} />} />
             <Route path="/ielts" element={state && <Ielts state={state} setState={setState} />} />
             <Route path="/korean" element={state && <Korean state={state} setState={setState} />} />
             <Route path="/habits" element={state && <Habits state={state} setState={setState} />} />
-            <Route path="/career" element={<Career />} />
-            <Route path="/admission" element={<Admission />} />
+            <Route path="/tasks" element={state && <Tasks state={state} setState={setState} />} />
+            <Route path="/recurring" element={state && <Recurring state={state} setState={setState} />} />
+            <Route path="/career" element={state && <Career state={state} setState={setState} />} />
+            <Route path="/admission" element={state && <Admission state={state} setState={setState} />} />
             <Route path="/months" element={state && <Months state={state} setState={setState} />} />
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
         </main>
         {state && <KoreanPopUp words={state.koreanWords} />}
+        {state && <Reminders state={state} setState={setState} />}
       </div>
     </BrowserRouter>
   )

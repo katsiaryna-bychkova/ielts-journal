@@ -1,5 +1,5 @@
 import { supabase } from './supabase'
-import { DEFAULT_HABITS } from '../data/tasks'
+import { DEFAULT_HABITS, IELTS_DAILY_TASKS } from '../data/tasks'
 
 const TABLE = 'user_state'
 const LOCAL_KEY = 'ielts-journal-local'
@@ -25,7 +25,31 @@ export const defaultState = () => ({
   habits: DEFAULT_HABITS,
   habitLog: {},
   habitRewardsClaimed: {},
+  schedule: null,
+  careerLog: {},
+  admissionLog: {},
+  basicAutoMarked: {},
+  tasks: [],
+  recurring: [],
+  remindersFired: {},
+  taskDoneReward: {},
+  dailySchoolReward: {},
 })
+
+export function normalizeLogs(log) {
+  if (!log) return {}
+  const out = {}
+  for (const [dateKey, val] of Object.entries(log)) {
+    if (!val) continue
+    if (Array.isArray(val.entries)) out[dateKey] = val
+    else if (val.text || val.minutes) {
+      out[dateKey] = {
+        entries: [{ id: crypto.randomUUID(), title: val.text || '', minutes: val.minutes || 0, details: '' }],
+      }
+    }
+  }
+  return out
+}
 
 export async function getCurrentUser() {
   if (IS_LOCAL) return { id: 'local', email: 'local@localhost' }
@@ -43,7 +67,10 @@ export async function loadState() {
         localStorage.setItem(LOCAL_KEY, JSON.stringify(fresh))
         return fresh
       }
-      return { ...defaultState(), ...JSON.parse(raw) }
+      const merged = { ...defaultState(), ...JSON.parse(raw) }
+      merged.careerLog = normalizeLogs(merged.careerLog)
+      merged.admissionLog = normalizeLogs(merged.admissionLog)
+      return merged
     } catch {
       return defaultState()
     }
@@ -69,7 +96,10 @@ export async function loadState() {
     return fresh
   }
 
-  return { ...defaultState(), ...data.state }
+  const merged = { ...defaultState(), ...data.state }
+  merged.careerLog = normalizeLogs(merged.careerLog)
+  merged.admissionLog = normalizeLogs(merged.admissionLog)
+  return merged
 }
 
 export async function saveState(state) {
@@ -107,8 +137,12 @@ export async function signOut() {
   await supabase.auth.signOut()
 }
 
+// Локальный ключ даты YYYY-MM-DD
 export function todayKey(d = new Date()) {
-  return d.toISOString().slice(0, 10)
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
 }
 
 export function addCollocation(state) {
@@ -142,4 +176,48 @@ export function setTaskLink(state, dateKey, taskId, patch) {
       },
     },
   }
+}
+
+export function syncIeltsBasic(doneSet, toggledTask, autoMarkedBefore = []) {
+  const basicIds = IELTS_DAILY_TASKS.filter((t) => !t.extra).map((t) => t.id)
+  const basicMarker = 'school-ielts-basic'
+  let autoMarked = [...autoMarkedBefore]
+
+  if (toggledTask.id === basicMarker) {
+    if (doneSet.has(basicMarker)) {
+      const newlyAuto = basicIds.filter((id) => !doneSet.has(id))
+      newlyAuto.forEach((id) => doneSet.add(id))
+      autoMarked = [...new Set([...autoMarked, ...newlyAuto])]
+    } else {
+      autoMarked.forEach((id) => doneSet.delete(id))
+      autoMarked = []
+    }
+    return { doneSet, autoMarked }
+  }
+
+  if (basicIds.includes(toggledTask.id)) {
+    autoMarked = autoMarked.filter((id) => id !== toggledTask.id)
+    const allDone = basicIds.every((id) => doneSet.has(id))
+    if (allDone) doneSet.add(basicMarker)
+    else doneSet.delete(basicMarker)
+  }
+
+  return { doneSet, autoMarked }
+}
+
+const COLORS = [
+  '#c99a3c', '#6b8e6b', '#b56576', '#5c7ea6', '#a67c52', '#8e6c8a',
+  '#7a9e7e', '#c47d5a', '#5f8a8b', '#9b6b9e', '#8a9a5b', '#b07a5a',
+  '#4f6d7a', '#a35d6a', '#6a7b4f', '#7e5a7a',
+]
+
+const colorMap = new Map()
+let colorCounter = 0
+
+export function colorForId(id) {
+  if (colorMap.has(id)) return colorMap.get(id)
+  const c = COLORS[colorCounter % COLORS.length]
+  colorCounter++
+  colorMap.set(id, c)
+  return c
 }
