@@ -10,6 +10,17 @@ function startOfWeek(d) {
   return x
 }
 
+function nowMinutes() {
+  const d = new Date()
+  return d.getHours() * 60 + d.getMinutes()
+}
+
+function toMinutes(t) {
+  if (!t) return null
+  const [h, m] = t.split(':').map(Number)
+  return h * 60 + m
+}
+
 export default function ImportantToday({ tasks = [], recurring = [], onToggle }) {
   const today = todayKey()
   const now = new Date()
@@ -31,21 +42,29 @@ export default function ImportantToday({ tasks = [], recurring = [], onToggle })
   const deadlines = open
     .filter((t) => {
       if (!t.deadline) return false
-      if (t.date) {
-        return today >= t.date && today <= t.deadline
-      }
+      if (t.date) return today >= t.date && today <= t.deadline
       return t.deadline >= today && new Date(t.deadline) <= deadlineLimit
     })
     .sort((a, b) => (a.deadline || '').localeCompare(b.deadline || ''))
 
+  // Задачи из расписания на сегодня:
+  // - показываем до начала (как напоминание)
+  // - после окончания (или после старта, если конца нет) — скрываем
+  const nowMin = nowMinutes()
   const recurringToday = recurring
     .filter((r) => (r.days ?? []).includes(now.getDay()))
     .filter((r) => (!r.from || today >= r.from) && (!r.to || today <= r.to))
+    .filter((r) => {
+      const start = toMinutes(r.time)
+      const end = toMinutes(r.endTime)
+      if (start == null) return true // без времени — показываем весь день
+      if (end != null) return nowMin <= end // до конца
+      return nowMin <= start // до старта (если конца нет)
+    })
     .sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'))
 
   const hasCritical = todayTasks.length > 0 || deadlines.length > 0 || recurringToday.length > 0
 
-  // Fallback: только задачи без будущего периода/дедлайна
   const fallback = [...open]
     .filter((t) => {
       if (t.date && t.deadline) return today > t.deadline
@@ -89,10 +108,17 @@ export default function ImportantToday({ tasks = [], recurring = [], onToggle })
 
           {recurringToday.map((r) => (
             <li key={r.id} className="flex items-center gap-2 text-sm">
-              <span className="w-5 h-5 rounded-full border border-ink/20 shrink-0" />
+              {/* Кружок с точкой внутри — маркер расписания, не кликабельный */}
+              <span className="relative w-5 h-5 rounded-full border border-ink/20 shrink-0 inline-flex items-center justify-center">
+                <span className="w-1.5 h-1.5 rounded-full bg-ink/40" />
+              </span>
               <div className="flex-1 min-w-0">
                 <div className="truncate">{r.title}</div>
-                {r.time && <div className="text-[11px] text-ink/60">{r.time}</div>}
+                {(r.time || r.endTime) && (
+                  <div className="text-[11px] text-ink/60">
+                    {r.time}{r.endTime ? `–${r.endTime}` : ''}
+                  </div>
+                )}
               </div>
               <div className="flex items-center gap-2 shrink-0 text-xs">
                 <span className="text-ink/40 w-12 text-right">schedule</span>

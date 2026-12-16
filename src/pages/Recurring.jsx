@@ -29,7 +29,8 @@ function DatePicker({ value, onChange, title }) {
 
 export default function Recurring({ state, setState }) {
   const [title, setTitle] = useState('')
-  const [time, setTime] = useState('')
+  const [startTime, setStartTime] = useState('')
+  const [endTime, setEndTime] = useState('')
   const [days, setDays] = useState([])
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
@@ -45,20 +46,28 @@ export default function Recurring({ state, setState }) {
   }
 
   const resetForm = () => {
-    setTitle(''); setTime(''); setDays([]); setFrom(''); setTo(''); setEditingId(null)
+    setTitle(''); setStartTime(''); setEndTime(''); setDays([]); setFrom(''); setTo('')
+    setEditingId(null)
   }
 
   const add = () => {
     const t = title.trim()
     if (!t || days.length === 0) return
 
+    const data = {
+      title: t,
+      time: startTime || null,
+      endTime: endTime || null,
+      days,
+      from: from || null,
+      to: to || null,
+    }
+
     if (editingId) {
       setState((prev) => ({
         ...prev,
         recurring: (prev.recurring ?? []).map((r) =>
-          r.id === editingId
-            ? { ...r, title: t, time: time || null, days, from: from || null, to: to || null }
-            : r
+          r.id === editingId ? { ...r, ...data } : r
         ),
       }))
       resetForm()
@@ -69,14 +78,7 @@ export default function Recurring({ state, setState }) {
       ...prev,
       recurring: [
         ...(prev.recurring ?? []),
-        {
-          id: crypto.randomUUID(),
-          title: t,
-          time: time || null,
-          days,
-          from: from || null,
-          to: to || null,
-        },
+        { id: crypto.randomUUID(), ...data },
       ],
     }))
     resetForm()
@@ -85,7 +87,8 @@ export default function Recurring({ state, setState }) {
   const startEdit = (r) => {
     setEditingId(r.id)
     setTitle(r.title || '')
-    setTime(r.time || '')
+    setStartTime(r.time || '')
+    setEndTime(r.endTime || '')
     setDays(r.days || [])
     setFrom(r.from || '')
     setTo(r.to || '')
@@ -139,7 +142,9 @@ export default function Recurring({ state, setState }) {
                 placeholder="e.g. Korean course"
                 className="flex-1 min-w-[200px] px-4 py-2 rounded-full border border-black/10 bg-white text-sm"
               />
-              <TimeField value={time} onChange={setTime} />
+              <TimeField value={startTime} onChange={setStartTime} />
+              <span className="text-ink/40">→</span>
+              <TimeField value={endTime} onChange={setEndTime} />
 
               {editingId && (
                 <button className="btn-ghost text-xs" onClick={resetForm}>Cancel</button>
@@ -193,7 +198,11 @@ export default function Recurring({ state, setState }) {
                       style={{ background: colorForId(r.id) }}
                     />
                     <span className="flex-1">{r.title}</span>
-                    {r.time && <span className="text-xs text-ink/60">{r.time}</span>}
+                    {r.time && (
+                      <span className="text-xs text-ink/60">
+                        {r.time}{r.endTime ? `–${r.endTime}` : ''}
+                      </span>
+                    )}
                     <span className="text-xs text-ink/40">
                       {r.days.map((d) => DAY_NAMES[d]).join(' ')}
                     </span>
@@ -247,19 +256,11 @@ export default function Recurring({ state, setState }) {
             const recs = recurring
               .filter((r) => r.days.includes(wd))
               .filter((r) => (!r.from || key >= r.from) && (!r.to || key <= r.to))
-              .sort((a, b) => {
-                if (a.time && !b.time) return -1
-                if (!a.time && b.time) return 1
-                return (a.time || '').localeCompare(b.time || '')
-              })
+              .sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'))
 
             const dayTasks = tasks
               .filter((t) => t.date === key || t.deadline === key)
-              .sort((a, b) => {
-                if (a.time && !b.time) return -1
-                if (!a.time && b.time) return 1
-                return (a.time || '').localeCompare(b.time || '')
-              })
+              .sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'))
 
             const deadlineSpans = tasks.filter(
               (t) => t.deadline && t.date && key >= t.date && key <= t.deadline
@@ -283,9 +284,13 @@ export default function Recurring({ state, setState }) {
                       key={r.id}
                       className="mt-0.5 px-1.5 py-0.5 rounded text-xs leading-tight truncate text-ink"
                       style={{ background: `${c}33`, borderLeft: `3px solid ${c}` }}
-                      title={`${r.title}${r.time ? ' — ' + r.time : ''}`}
+                      title={`${r.title}${r.time ? ' — ' + r.time + (r.endTime ? '–' + r.endTime : '') : ''}`}
                     >
-                      {r.time && <span className="font-medium">{r.time} </span>}
+                      {r.time && (
+                        <span className="font-medium">
+                          {r.time}{r.endTime ? `–${r.endTime}` : ''}{' '}
+                        </span>
+                      )}
                       {r.title}
                     </div>
                   )
