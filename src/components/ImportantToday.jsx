@@ -28,17 +28,12 @@ export default function ImportantToday({ tasks = [], recurring = [], onToggle })
     .filter((t) => t.date === today)
     .sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'))
 
-  // Дедлайны:
-  // - если у задачи есть период (date + deadline) — показываем только если today внутри [date, deadline]
-  // - если только deadline (без date) — показываем в пределах недели (или до понедельника на выходных)
   const deadlines = open
     .filter((t) => {
       if (!t.deadline) return false
       if (t.date) {
-        // период: сегодня должен быть внутри
         return today >= t.date && today <= t.deadline
       }
-      // только дедлайн: в пределах недели/до понедельника
       return t.deadline >= today && new Date(t.deadline) <= deadlineLimit
     })
     .sort((a, b) => (a.deadline || '').localeCompare(b.deadline || ''))
@@ -50,7 +45,13 @@ export default function ImportantToday({ tasks = [], recurring = [], onToggle })
 
   const hasCritical = todayTasks.length > 0 || deadlines.length > 0 || recurringToday.length > 0
 
+  // Fallback: только задачи без будущего периода/дедлайна
   const fallback = [...open]
+    .filter((t) => {
+      if (t.date && t.deadline) return today > t.deadline
+      if (t.deadline) return today > t.deadline
+      return true
+    })
     .sort((a, b) => (b.stars ?? 0) - (a.stars ?? 0) || (a.createdAt < b.createdAt ? 1 : -1))
     .slice(0, 3)
 
