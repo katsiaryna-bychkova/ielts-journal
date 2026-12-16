@@ -16,10 +16,10 @@ const COINS_TASK = 1
 
 export default function Tasks({ state, setState }) {
   const [title, setTitle] = useState('')
-  const [time, setTime] = useState('')
-  const [date, setDate] = useState('')
-  const [deadlineDate, setDeadlineDate] = useState('')
-  const [deadlineTime, setDeadlineTime] = useState('')
+  const [timeStart, setTimeStart] = useState('')
+  const [dateStart, setDateStart] = useState('')
+  const [timeEnd, setTimeEnd] = useState('')
+  const [dateEnd, setDateEnd] = useState('')
   const [stars, setStars] = useState(0)
   const [details, setDetails] = useState('')
   const [sortMode, setSortMode] = useState('stars')
@@ -36,7 +36,7 @@ export default function Tasks({ state, setState }) {
   }
 
   const resetForm = () => {
-    setTitle(''); setTime(''); setDate(''); setDeadlineDate(''); setDeadlineTime('')
+    setTitle(''); setTimeStart(''); setDateStart(''); setTimeEnd(''); setDateEnd('')
     setStars(0); setDetails(''); setEditingId(null)
   }
 
@@ -44,12 +44,12 @@ export default function Tasks({ state, setState }) {
     const t = title.trim()
     if (!t) return
 
-    const taskData = {
+    const data = {
       title: t,
-      time: time || null,
-      date: date || null,
-      deadline: deadlineDate || null,
-      deadlineTime: deadlineDate ? (deadlineTime || null) : null,
+      time: timeStart || null,
+      endTime: timeEnd || null,
+      date: dateStart || null,
+      deadline: dateEnd || null,
       stars,
       details,
     }
@@ -58,7 +58,7 @@ export default function Tasks({ state, setState }) {
       setState((prev) => ({
         ...prev,
         tasks: (prev.tasks ?? []).map((x) =>
-          x.id === editingId ? { ...x, ...taskData } : x
+          x.id === editingId ? { ...x, ...data } : x
         ),
       }))
       resetForm()
@@ -71,7 +71,7 @@ export default function Tasks({ state, setState }) {
         ...(prev.tasks ?? []),
         {
           id: crypto.randomUUID(),
-          ...taskData,
+          ...data,
           done: false,
           createdAt: new Date().toISOString(),
         },
@@ -83,10 +83,10 @@ export default function Tasks({ state, setState }) {
   const startEdit = (t) => {
     setEditingId(t.id)
     setTitle(t.title || '')
-    setTime(t.time || '')
-    setDate(t.date || '')
-    setDeadlineDate(t.deadline || '')
-    setDeadlineTime(t.deadlineTime || '')
+    setTimeStart(t.time || '')
+    setDateStart(t.date || '')
+    setTimeEnd(t.endTime || '')
+    setDateEnd(t.deadline || '')
     setStars(t.stars || 0)
     setDetails(t.details || '')
     setAddOpen(true)
@@ -164,26 +164,24 @@ export default function Tasks({ state, setState }) {
                 placeholder="task title"
                 className="flex-1 min-w-[160px] px-4 py-2 rounded-full border border-black/10 bg-white text-sm"
               />
-              <TimeField value={time} onChange={setTime} />
+              <TimeField value={timeStart} onChange={setTimeStart} />
               <input
                 type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
+                value={dateStart}
+                onChange={(e) => setDateStart(e.target.value)}
                 onKeyDown={(e) => e.preventDefault()}
                 className="w-[128px] px-2 py-2 rounded-full border border-black/10 bg-white text-xs"
-                title="exact day"
+                title="start date"
               />
+              <TimeField value={timeEnd} onChange={setTimeEnd} />
               <input
                 type="date"
-                value={deadlineDate}
-                onChange={(e) => setDeadlineDate(e.target.value)}
+                value={dateEnd}
+                onChange={(e) => setDateEnd(e.target.value)}
                 onKeyDown={(e) => e.preventDefault()}
                 className="w-[128px] px-2 py-2 rounded-full border border-black/10 bg-white text-xs"
-                title="deadline date"
+                title="end date / deadline"
               />
-              {deadlineDate && (
-                <TimeField value={deadlineTime} onChange={setDeadlineTime} />
-              )}
             </div>
 
             <div className="flex items-center gap-2">
@@ -248,7 +246,7 @@ export default function Tasks({ state, setState }) {
         ) : (
           <ul className="space-y-2">
             {sorted.map((t) => {
-              const isToday = t.date === todayKeyLocal && !t.done
+              const isToday = (t.date === todayKeyLocal || (!t.date && t.deadline === todayKeyLocal)) && !t.done
               return (
                 <li
                   key={t.id}
@@ -270,11 +268,12 @@ export default function Tasks({ state, setState }) {
                       {t.title}
                     </div>
 
-                    {(t.date || t.time || t.deadline) && (
+                    {(t.date || t.time || t.deadline || t.endTime) && (
                       <div className="text-xs text-ink/80 mt-0.5">
                         {t.date && <span>{fmtSmartDate(t.date)}</span>}
                         {t.date && t.time && ' · '}
                         {t.time && <span>{t.time}</span>}
+                        {t.endTime && <span>–{t.endTime}</span>}
                         {t.deadline && (
                           <span className="ml-2">
                             deadline {fmtSmartDate(t.deadline)}

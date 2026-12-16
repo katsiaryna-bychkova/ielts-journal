@@ -262,9 +262,11 @@ export default function Recurring({ state, setState }) {
               .filter((t) => t.date === key || t.deadline === key)
               .sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'))
 
-            const deadlineSpans = tasks.filter(
-              (t) => t.deadline && t.date && key >= t.date && key <= t.deadline
-            )
+            const deadlineSpans = tasks.filter((t) => {
+              if (!t.deadline) return false
+              if (t.date) return key >= t.date && key <= t.deadline
+              return key === t.deadline
+            })
 
             return (
               <div
