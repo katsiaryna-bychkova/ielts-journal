@@ -34,6 +34,7 @@ export const defaultState = () => ({
   remindersFired: {},
   taskDoneReward: {},
   dailySchoolReward: {},
+  levelRewarded: 1,
 })
 
 export function normalizeLogs(log) {

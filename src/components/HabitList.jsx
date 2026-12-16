@@ -17,7 +17,7 @@ export default function HabitList({ tasks, doneIds, onToggle }) {
               </button>
               <span className={done ? 'line-through text-ink/40' : ''}>{t.title}</span>
               <span className="ml-auto text-xs font-semibold flex items-center gap-2">
-                {t.coins ? <span className="text-moss">+{t.coins} 🪙</span> : null}
+                {t.coins ? <span className="text-ink/50">+{t.coins} 🪙</span> : null}
                 <span className="text-gold">+{t.xp} XP</span>
               </span>
             </li>

@@ -52,10 +52,10 @@ export default function ImportantToday({ tasks = [], recurring = [], onToggle })
       {hasCritical ? (
         <ul className="space-y-2">
           {todayTasks.map((t) => (
-            <li key={t.id} className="flex items-start gap-2 text-sm">
+            <li key={t.id} className="flex items-center gap-2 text-sm">
               <button
                 onClick={() => onToggle?.(t.id)}
-                className="w-5 h-5 rounded-full border border-red-400 shrink-0 mt-0.5 hover:bg-red-50 transition"
+                className="w-5 h-5 rounded-full border border-red-400 shrink-0 hover:bg-red-50 transition"
                 title="mark done"
               />
               <div className="flex-1 min-w-0">
@@ -67,31 +67,41 @@ export default function ImportantToday({ tasks = [], recurring = [], onToggle })
                   </div>
                 )}
               </div>
-              <span className="text-xs text-ink/40">today</span>
+              <div className="flex items-center gap-2 shrink-0 text-xs">
+                <span className="text-ink/40 w-12 text-right">today</span>
+                <span className="text-ink/50 font-semibold w-12 text-right">+1 🪙</span>
+              </div>
             </li>
           ))}
 
           {recurringToday.map((r) => (
-            <li key={r.id} className="flex items-start gap-2 text-sm">
-              <span className="w-5 h-5 rounded-full border border-ink/20 shrink-0 mt-0.5" />
+            <li key={r.id} className="flex items-center gap-2 text-sm">
+              <span className="w-5 h-5 rounded-full border border-ink/20 shrink-0" />
               <div className="flex-1 min-w-0">
                 <div className="truncate">{r.title}</div>
                 {r.time && <div className="text-[11px] text-ink/60">{r.time}</div>}
               </div>
-              <span className="text-xs text-ink/40">schedule</span>
+              <div className="flex items-center gap-2 shrink-0 text-xs">
+                <span className="text-ink/40 w-12 text-right">schedule</span>
+                <span className="w-12" />
+              </div>
             </li>
           ))}
 
           {deadlines.map((t) => (
-            <li key={t.id} className="flex items-start gap-2 text-sm">
+            <li key={t.id} className="flex items-center gap-2 text-sm">
               <button
                 onClick={() => onToggle?.(t.id)}
-                className="w-5 h-5 rounded-full border border-ink/20 shrink-0 mt-0.5 hover:bg-sage/40 transition"
+                className="w-5 h-5 rounded-full border border-ink/20 shrink-0 hover:bg-sage/40 transition"
                 title="mark done"
               />
               <div className="flex-1 min-w-0">
                 <div className="truncate">{t.title}</div>
                 <div className="text-[11px] text-ink/60">deadline {t.deadline}</div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0 text-xs">
+                <span className="text-ink/40 w-12 text-right">deadline</span>
+                <span className="text-ink/50 font-semibold w-12 text-right">+1 🪙</span>
               </div>
             </li>
           ))}
@@ -108,7 +118,9 @@ export default function ImportantToday({ tasks = [], recurring = [], onToggle })
                   title="mark done"
                 />
                 <span className="flex-1 truncate">{t.title}</span>
-                {t.stars > 0 && <span className="text-xs text-gold">{'★'.repeat(t.stars)}</span>}
+                {t.stars > 0 && <span className="text-xs text-gold shrink-0">{'★'.repeat(t.stars)}</span>}
+                <span className="text-ink/40 text-xs w-12 text-right shrink-0">suggested</span>
+                <span className="text-ink/50 font-semibold text-xs w-12 text-right shrink-0">+1 🪙</span>
               </li>
             ))}
           </ul>

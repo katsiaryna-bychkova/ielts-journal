@@ -6,7 +6,7 @@ export default function RewardShop({ coins, purchases, onBuy }) {
     <div className="card">
       <div className="flex items-baseline justify-between mb-3">
         <h3 className="font-display text-xl">Reward shop</h3>
-        <span className="text-lg font-display text-gold tabular-nums">{coins} 🪙</span>
+        <span className="text-lg font-display text-ink/60 tabular-nums">{coins} 🪙</span>
       </div>
 
       <ul className="space-y-2">
@@ -16,7 +16,7 @@ export default function RewardShop({ coins, purchases, onBuy }) {
             <li key={r.id} className="flex items-center gap-3">
               <span className="text-xl w-7 shrink-0">{r.emoji}</span>
               <span className="text-sm flex-1 min-w-0">{r.title}</span>
-              <span className="text-xs text-gold font-semibold tabular-nums w-12 text-right shrink-0">
+              <span className="text-xs text-ink/50 font-semibold tabular-nums w-12 text-right shrink-0">
                 {r.cost} 🪙
               </span>
               <button
@@ -42,7 +42,7 @@ export default function RewardShop({ coins, purchases, onBuy }) {
                 <li key={p.id} className="text-xs flex gap-3">
                   <span className="w-14 shrink-0 text-ink/50">{fmtDayMonth(p.boughtAt)}</span>
                   <span>{p.title}</span>
-                  <span className="text-gold tabular-nums">−{p.cost} 🪙</span>
+                  <span className="text-ink/50 tabular-nums">−{p.cost} 🪙</span>
                 </li>
               ))}
           </ul>

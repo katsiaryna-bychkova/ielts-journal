@@ -7,10 +7,11 @@ export default function IeltsProgress({ mockAverage, hoursDone }) {
     <div className="card">
       <div className="flex items-baseline justify-between">
         <h2 className="font-display text-2xl">IELTS scale → 8.0</h2>
-        <span className="text-3xl font-display text-moss">{info.band.toFixed(1)}</span>
+        <span className="text-2xl font-display text-moss">{info.band.toFixed(1)}</span>
       </div>
 
-      <div className="mt-4 relative h-4 bg-sage/40 rounded-full">
+      {/* Такой же ползунок: h-4, rounded-full, тот же цвет */}
+      <div className="mt-4 relative h-4 bg-sage/40 rounded-full overflow-hidden">
         <div
           className="absolute inset-y-0 left-0 bg-moss rounded-full"
           style={{ width: `${info.overallFraction * 100}%` }}

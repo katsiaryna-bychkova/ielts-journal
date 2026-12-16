@@ -12,7 +12,7 @@ import DayModal from './DayModal'
 import { DAILY_SCHOOL, IELTS_DAILY_TASKS } from '../data/tasks'
 import { getTodayScheduleTasks } from '../data/schedule'
 import { todayKey, syncIeltsBasic } from '../lib/storage'
-import { COINS_DAY_FULL, COINS_IELTS_FULL } from '../lib/game'
+import { COINS_DAY_FULL, COINS_IELTS_FULL, COINS_LEVEL_UP, levelFromXp } from '../lib/game'
 import { countFullDaysThisMonth, totalMinutesDone } from '../lib/monthStats'
 
 const COINS_TASK = 1
@@ -69,8 +69,24 @@ export default function Dashboard({ state, setState }) {
     ? allScores.reduce((s, v) => s + v, 0) / allScores.length
     : null
 
-  // Часы подготовки (все выполненные IELTS-задачи)
+  // Часы подготовки
   const hoursDone = totalMinutesDone(state.timeLog, state.dayLog, state.schedule) / 60
+
+  // +10 🪙 за каждый новый уровень
+  useEffect(() => {
+    setState((prev) => {
+      const { level } = levelFromXp(prev.xp)
+      const rewarded = prev.levelRewarded ?? 1
+      if (level <= rewarded) return prev
+      const diff = level - rewarded
+      return {
+        ...prev,
+        coins: prev.coins + diff * COINS_LEVEL_UP,
+        levelRewarded: level,
+      }
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.xp])
 
   useEffect(() => {
     setState((prev) => {
