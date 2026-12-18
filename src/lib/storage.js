@@ -26,8 +26,20 @@ export const defaultState = () => ({
   habitLog: {},
   habitRewardsClaimed: {},
   schedule: null,
+  extraEnglishToday: {},
   careerLog: {},
   admissionLog: {},
+  careerTasks: [],
+  careerNotes: [],
+  admissionTasks: [],
+  careerGoals: [],
+  admissionGoals: [],
+  careerOverallPct: 0,
+  admissionOverallPct: 0,
+  careerGoalsInitialized: false,
+  admissionGoalsInitialized: false,
+  careerGoalTitle: '',
+  admissionGoalTitle: '',
   basicAutoMarked: {},
   tasks: [],
   recurring: [],
@@ -52,6 +64,14 @@ export function normalizeLogs(log) {
   return out
 }
 
+function normalizePurchases(purchases) {
+  if (!Array.isArray(purchases)) return []
+  return purchases.map((p) => ({
+    ...p,
+    details: p.details ?? '',
+  }))
+}
+
 export async function getCurrentUser() {
   if (IS_LOCAL) return { id: 'local', email: 'local@localhost' }
   const { data, error } = await supabase.auth.getUser()
@@ -71,6 +91,7 @@ export async function loadState() {
       const merged = { ...defaultState(), ...JSON.parse(raw) }
       merged.careerLog = normalizeLogs(merged.careerLog)
       merged.admissionLog = normalizeLogs(merged.admissionLog)
+      merged.purchases = normalizePurchases(merged.purchases)
       return merged
     } catch {
       return defaultState()
@@ -100,6 +121,7 @@ export async function loadState() {
   const merged = { ...defaultState(), ...data.state }
   merged.careerLog = normalizeLogs(merged.careerLog)
   merged.admissionLog = normalizeLogs(merged.admissionLog)
+  merged.purchases = normalizePurchases(merged.purchases)
   return merged
 }
 
@@ -138,7 +160,6 @@ export async function signOut() {
   await supabase.auth.signOut()
 }
 
-// Локальный ключ даты YYYY-MM-DD
 export function todayKey(d = new Date()) {
   const y = d.getFullYear()
   const m = String(d.getMonth() + 1).padStart(2, '0')

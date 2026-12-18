@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import TaskList from '../components/TaskList'
 import ScheduleModal from '../components/ScheduleModal'
 import { IELTS_DAILY_TASKS, DAILY_SCHOOL } from '../data/tasks'
-import { getTodayScheduleTasks } from '../data/schedule'
+import { getTodayScheduleTasks, EXTRA_ENGLISH_TASKS, getTodayExtraEnglishTasks } from '../data/schedule'
 import { getCurrentTheme } from '../data/themes'
 import { getDueItems, getReviewInfo } from '../lib/spacing'
 import { todayKey, addCollocation, markCollocationReviewed, setTaskLink, syncIeltsBasic } from '../lib/storage'
@@ -20,8 +20,11 @@ export default function Ielts({ state, setState }) {
   const doneIds = state.dayLog[key]?.done ?? []
 
   const [scheduleOpen, setScheduleOpen] = useState(false)
+  const [newExtraTitle, setNewExtraTitle] = useState('')
+  const [newExtraMinutes, setNewExtraMinutes] = useState('30')
 
   const scheduledTasks = getTodayScheduleTasks(weekday, key, state.schedule)
+  const extraEnglishToday = getTodayExtraEnglishTasks(key, state)
 
   const { theme, isReview } = getCurrentTheme()
   const themeLabel = isReview ? 'review' : theme.title
@@ -32,7 +35,8 @@ export default function Ielts({ state, setState }) {
     ...IELTS_DAILY_TASKS,
     ...scheduledTasks,
     ...DAILY_SCHOOL,
-  ], [scheduledTasks])
+    ...extraEnglishToday,
+  ], [scheduledTasks, extraEnglishToday])
 
   const toggle = (task) => {
     setState((prev) => {
@@ -107,9 +111,7 @@ export default function Ielts({ state, setState }) {
   const totalCards = state.collocations.length
   const now = new Date()
 
-  // --- Средние баллы по мокам ---
   const mockScores = state.mockScores ?? {}
-  // mockScores: { [dateKey]: { listening: 7.0, reading: 6.5, writing: 6.0, speaking: 6.5 } }
   const sectionAvg = (section) => {
     const vals = []
     for (const day of Object.values(mockScores)) {
@@ -128,6 +130,86 @@ export default function Ielts({ state, setState }) {
   const overallAvg = sectionAveragesList.length > 0
     ? sectionAveragesList.reduce((s, v) => s + v, 0) / sectionAveragesList.length
     : null
+
+  // --- Доп. английские задания ---
+  const customExtra = state.extraEnglishCustom ?? []
+  const allExtraTemplates = [...EXTRA_ENGLISH_TASKS, ...customExtra]
+
+  const addedExtraIds = new Set((state.extraEnglishToday?.[key] ?? []).map((t) => t.templateId))
+  const availableExtra = allExtraTemplates.filter((t) => !addedExtraIds.has(t.id))
+
+  const addExtraEnglish = (template) => {
+    setState((prev) => {
+      const today = prev.extraEnglishToday ?? {}
+      const list = today[key] ?? []
+      if (list.some((t) => t.templateId === template.id)) return prev
+      const newTask = {
+        id: `extra-en-${template.id}-${key}`,
+        templateId: template.id,
+        title: template.title,
+        minutes: template.minutes,
+      }
+      return {
+        ...prev,
+        extraEnglishToday: {
+          ...today,
+          [key]: [...list, newTask],
+        },
+      }
+    })
+  }
+
+  const addCustomExtra = () => {
+    const title = newExtraTitle.trim()
+    if (!title) return
+    const minutes = parseInt(newExtraMinutes, 10) || 30
+    const template = {
+      id: `custom-en-${crypto.randomUUID()}`,
+      title,
+      minutes,
+      custom: true,
+    }
+    setState((prev) => ({
+      ...prev,
+      extraEnglishCustom: [...(prev.extraEnglishCustom ?? []), template],
+      extraEnglishToday: {
+        ...(prev.extraEnglishToday ?? {}),
+        [key]: [...((prev.extraEnglishToday?.[key]) ?? []), {
+          id: `extra-en-${template.id}-${key}`,
+          templateId: template.id,
+          title: template.title,
+          minutes: template.minutes,
+        }],
+      },
+    }))
+    setNewExtraTitle('')
+    setNewExtraMinutes('30')
+  }
+
+  const removeCustomExtra = (templateId) => {
+    setState((prev) => ({
+      ...prev,
+      extraEnglishCustom: (prev.extraEnglishCustom ?? []).filter((t) => t.id !== templateId),
+      extraEnglishToday: {
+        ...(prev.extraEnglishToday ?? {}),
+        [key]: ((prev.extraEnglishToday?.[key]) ?? []).filter((t) => t.templateId !== templateId),
+      },
+    }))
+  }
+
+  const removeExtraEnglish = (id) => {
+    setState((prev) => {
+      const today = prev.extraEnglishToday ?? {}
+      const list = today[key] ?? []
+      return {
+        ...prev,
+        extraEnglishToday: {
+          ...today,
+          [key]: list.filter((t) => t.id !== id),
+        },
+      }
+    })
+  }
 
   return (
     <div className="p-4 md:p-8 space-y-4 md:space-y-6">
@@ -206,10 +288,10 @@ export default function Ielts({ state, setState }) {
         onSetMinutes={setMinutes}
       />
 
-      {scheduledTasks.length > 0 && (
+      {(scheduledTasks.length > 0 || extraEnglishToday.length > 0) && (
         <TaskList
           title="Scheduled for today"
-          tasks={scheduledTasks}
+          tasks={[...scheduledTasks, ...extraEnglishToday]}
           doneIds={doneIds}
           onToggle={toggle}
           links={state.links}
@@ -232,7 +314,6 @@ export default function Ielts({ state, setState }) {
         />
       )}
 
-      {/* Средние баллы */}
       <div className="card">
         <h3 className="font-display text-xl mb-3">Mock averages</h3>
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3 text-sm">
@@ -330,6 +411,92 @@ export default function Ielts({ state, setState }) {
           </ul>
         </div>
       )}
+
+      {/* --- Доп. английские задания --- */}
+      <div className="card">
+        <div className="flex items-baseline justify-between mb-3">
+          <h3 className="font-display text-xl">Extra English tasks</h3>
+          <span className="text-xs text-ink/50">+30 XP · +5 🪙 each</span>
+        </div>
+
+        <div className="flex flex-col md:flex-row gap-2 mb-3">
+          <input
+            value={newExtraTitle}
+            onChange={(e) => setNewExtraTitle(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && addCustomExtra()}
+            placeholder="new extra task…"
+            className="flex-1 px-4 py-2 rounded-full border border-black/10 bg-white text-sm"
+          />
+          <input
+            type="number"
+            min="0"
+            value={newExtraMinutes}
+            onChange={(e) => setNewExtraMinutes(e.target.value)}
+            className="w-24 px-3 py-2 rounded-full border border-black/10 bg-white text-sm text-right tabular-nums"
+            placeholder="min"
+          />
+          <button className="btn text-xs" onClick={addCustomExtra}>
+            + add task
+          </button>
+        </div>
+
+        <div className="flex flex-wrap gap-2 mb-3">
+          {availableExtra.map((t) => (
+            <span key={t.id} className="inline-flex items-center gap-1">
+              <button
+                onClick={() => addExtraEnglish(t)}
+                className="btn-ghost text-xs"
+              >
+                + {t.title}
+              </button>
+              {t.custom && (
+                <button
+                  onClick={() => removeCustomExtra(t.id)}
+                  className="text-ink/40 hover:text-red-500 text-xs"
+                  title="delete custom task"
+                >
+                  ×
+                </button>
+              )}
+            </span>
+          ))}
+          {availableExtra.length === 0 && (
+            <span className="text-xs text-ink/40">All extra tasks added for today.</span>
+          )}
+        </div>
+
+        {extraEnglishToday.length > 0 && (
+          <ul className="space-y-1">
+            {extraEnglishToday.map((t) => {
+              const done = doneIds.includes(t.id)
+              return (
+                <li key={t.id} className="flex items-center gap-2 text-sm border border-black/5 rounded-xl px-3 py-2">
+                  <button
+                    onClick={() => toggle(t)}
+                    className={`w-5 h-5 rounded-full border grid place-items-center shrink-0 ${
+                      done ? 'bg-moss border-moss text-white' : 'border-ink/20'
+                    }`}
+                  >
+                    {done ? '✓' : ''}
+                  </button>
+                  <span className={done ? 'line-through text-ink/40' : 'flex-1'}>
+                    {t.title}
+                  </span>
+                  <span className="text-xs text-gold font-semibold shrink-0">+30 XP</span>
+                  <span className="text-xs text-ink/50 font-semibold shrink-0">+5 🪙</span>
+                  <button
+                    onClick={() => removeExtraEnglish(t.id)}
+                    className="text-ink/40 hover:text-red-500 text-lg leading-none shrink-0"
+                    title="remove"
+                  >
+                    ×
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </div>
 
       {scheduleOpen && (
         <ScheduleModal

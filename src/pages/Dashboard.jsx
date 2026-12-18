@@ -180,8 +180,36 @@ export default function Dashboard({ state, setState }) {
         coins: prev.coins - reward.cost,
         purchases: [
           ...prev.purchases,
-          { id: crypto.randomUUID(), rewardId: reward.id, title: reward.title, cost: reward.cost, boughtAt: new Date().toISOString() },
+          {
+            id: crypto.randomUUID(),
+            rewardId: reward.id,
+            title: reward.title,
+            cost: reward.cost,
+            details: '',
+            boughtAt: new Date().toISOString(),
+          },
         ],
+      }
+    })
+  }
+
+  const updatePurchaseDetails = (id, details) => {
+    setState((prev) => ({
+      ...prev,
+      purchases: (prev.purchases ?? []).map((p) =>
+        p.id === id ? { ...p, details } : p
+      ),
+    }))
+  }
+
+  const removePurchase = (id) => {
+    setState((prev) => {
+      const target = (prev.purchases ?? []).find((p) => p.id === id)
+      if (!target) return prev
+      return {
+        ...prev,
+        coins: prev.coins + (target.cost ?? 0),
+        purchases: (prev.purchases ?? []).filter((p) => p.id !== id),
       }
     })
   }
@@ -222,7 +250,13 @@ export default function Dashboard({ state, setState }) {
         <HabitList tasks={DAILY_SCHOOL} doneIds={doneIds} onToggle={toggle} />
         <HanjinCard />
         <HanjinQuote />
-        <RewardShop coins={state.coins} purchases={state.purchases} onBuy={buyReward} />
+        <RewardShop
+          coins={state.coins}
+          purchases={state.purchases}
+          onBuy={buyReward}
+          onUpdateDetails={updatePurchaseDetails}
+          onRemove={removePurchase}
+        />
         <CalendarHeatmap dayLog={state.dayLog} schedule={state.schedule} onOpenDay={setOpenDay} />
       </div>
 
@@ -238,7 +272,13 @@ export default function Dashboard({ state, setState }) {
         </div>
         <aside className="space-y-6">
           <HanjinCard />
-          <RewardShop coins={state.coins} purchases={state.purchases} onBuy={buyReward} />
+          <RewardShop
+            coins={state.coins}
+            purchases={state.purchases}
+            onBuy={buyReward}
+            onUpdateDetails={updatePurchaseDetails}
+            onRemove={removePurchase}
+          />
         </aside>
       </div>
 

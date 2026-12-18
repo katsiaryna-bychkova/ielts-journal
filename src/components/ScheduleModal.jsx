@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { DEFAULT_SCHEDULE, MOCK_LABELS, EXTRA_LABELS, MOCK_MINUTES, EXTRA_MINUTES, MAX_COUNT } from '../data/schedule'
+import { MOCK_LABELS, EXTRA_LABELS, MOCK_MINUTES, EXTRA_MINUTES, MAX_COUNT } from '../data/schedule'
 
 const DAYS = [
   { n: 1, label: 'Mon' },
@@ -26,14 +26,16 @@ const ALL_ITEMS = [
   })),
 ]
 
-// Дополняет расписание uid, если их нет (для старого сохранённого расписания)
+const genUid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+
+// Гарантируем uid у каждого элемента расписания
 function withUids(schedule) {
   const out = {}
   for (const d of DAYS) {
     const list = schedule?.[d.n] ?? []
     out[d.n] = list.map((x) => ({
       ...x,
-      uid: x.uid ?? `${x.id}-${Math.random().toString(36).slice(2, 8)}`,
+      uid: x.uid ?? genUid(),
     }))
   }
   return out
@@ -41,17 +43,8 @@ function withUids(schedule) {
 
 export default function ScheduleModal({ schedule, onChange, onClose }) {
   const [dragItem, setDragItem] = useState(null)
-  const [current, setCurrent] = useState(() => {
-    if (schedule) return withUids(schedule)
-    const copy = {}
-    for (const d of DAYS) {
-      copy[d.n] = (DEFAULT_SCHEDULE[d.n] ?? []).map((x, i) => ({
-        ...x,
-        uid: `${x.id}-${i}-${Math.random().toString(36).slice(2, 8)}`,
-      }))
-    }
-    return copy
-  })
+  const [dragFromDay, setDragFromDay] = useState(null) // null = из пула
+  const [current, setCurrent] = useState(() => withUids(schedule ?? {}))
 
   const usedCount = (id) => {
     let count = 0
@@ -66,23 +59,31 @@ export default function ScheduleModal({ schedule, onChange, onClose }) {
   const dropInto = (day) => {
     if (!dragItem) return
     setCurrent((prev) => {
-      const next = { ...prev }
-      // Удаляем именно эту копию по uid
-      for (const k of Object.keys(next)) {
-        next[k] = next[k].filter((x) => x.uid !== dragItem.uid)
+      const next = {}
+      for (const d of DAYS) next[d.n] = [...(prev[d.n] ?? [])]
+
+      // 1. Удаляем перетаскиваемый элемент из старого дня (если он оттуда)
+      if (dragFromDay !== null && dragItem.uid) {
+        next[dragFromDay] = next[dragFromDay].filter((x) => x.uid !== dragItem.uid)
       }
-      // Проверяем лимит
+
+      // 2. Считаем, сколько копий этого id уже стоит (после удаления)
       let total = 0
-      for (const k of Object.keys(next)) {
-        for (const it of next[k]) if (it.id === dragItem.id) total++
+      for (const d of DAYS) {
+        for (const it of next[d.n]) if (it.id === dragItem.id) total++
       }
       const max = ALL_ITEMS.find((x) => x.id === dragItem.id)?.maxCount ?? 1
       if (total >= max) return prev
-      const existing = next[day] ?? []
-      next[day] = [...existing, dragItem]
+
+      // 3. Кладём в целевой день с гарантированным uid
+      const item = dragFromDay !== null && dragItem.uid
+        ? dragItem
+        : { ...dragItem, uid: genUid() }
+      next[day] = [...next[day], item]
       return next
     })
     setDragItem(null)
+    setDragFromDay(null)
   }
 
   const removeFromDay = (day, uid) => {
@@ -119,14 +120,21 @@ export default function ScheduleModal({ schedule, onChange, onClose }) {
                 <div
                   key={item.id}
                   draggable={!exhausted}
-                  onDragStart={() => !exhausted && setDragItem(item)}
-                  className={`px-2 py-1 rounded-full text-xs ${
+                  onDragStart={() => {
+                    if (exhausted) return
+                    setDragItem(item)
+                    setDragFromDay(null)
+                  }}
+                  className={`px-2 py-1 rounded-full text-xs select-none ${
                     exhausted
                       ? 'bg-sage/30 text-ink/30 cursor-not-allowed'
                       : 'bg-sage/60 cursor-grab active:cursor-grabbing'
                   }`}
                 >
                   {item.title}
+                  {item.maxCount > 1 && (
+                    <span className="ml-1 text-ink/40">{used}/{item.maxCount}</span>
+                  )}
                 </div>
               )
             })}
@@ -147,8 +155,11 @@ export default function ScheduleModal({ schedule, onChange, onClose }) {
                   <li
                     key={item.uid}
                     draggable
-                    onDragStart={() => setDragItem(item)}
-                    className="flex items-center gap-2 text-xs bg-white/60 rounded-lg px-2 py-1 cursor-grab"
+                    onDragStart={() => {
+                      setDragItem(item)
+                      setDragFromDay(d.n)
+                    }}
+                    className="flex items-center gap-2 text-xs bg-white/60 rounded-lg px-2 py-1 cursor-grab active:cursor-grabbing"
                   >
                     <span className="flex-1 truncate">{item.title}</span>
                     <button

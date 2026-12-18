@@ -28,39 +28,29 @@ export const EXTRA_MINUTES = {
   'writing-task-2': 60,
 }
 
+// Доп. английские задания (добавляются на вкладке IELTS, попадают в Scheduled for today)
+export const EXTRA_ENGLISH_TASKS = [
+  { id: 'en-than-then', title: 'Sort out when to use than vs then', minutes: 30 },
+  { id: 'en-numbers-spelling', title: 'Practise numbers and letters (names, phone numbers, time, price, streets, cities, locations)', minutes: 30 },
+  { id: 'en-es-s', title: 'When to add -es / -s after a verb or noun', minutes: 30 },
+  { id: 'en-days-months', title: 'Days of the week and months', minutes: 30 },
+  { id: 'en-dictation-mistakes', title: 'Dictation on words I made mistakes in', minutes: 30 },
+]
+
 export const MAX_COUNT = {
+  'mock-listening': 2,
+  'mock-reading': 2,
+  'mock-writing': 2,
+  'mock-speaking': 2,
   'extra-grammar': 2,
+  'extra-reading-section-review': 1,
+  'extra-listening-section-review': 1,
+  'extra-writing-task-1': 1,
+  'extra-writing-task-2': 1,
 }
 
 export const DEFAULT_SCHEDULE = {
-  1: [
-    { id: 'mock-listening', title: MOCK_LABELS.listening, defaultMinutes: MOCK_MINUTES.listening },
-    { id: 'mock-reading', title: MOCK_LABELS.reading, defaultMinutes: MOCK_MINUTES.reading },
-    { id: 'mock-writing', title: MOCK_LABELS.writing, defaultMinutes: MOCK_MINUTES.writing },
-    { id: 'mock-speaking', title: MOCK_LABELS.speaking, defaultMinutes: MOCK_MINUTES.speaking },
-    { id: 'extra-grammar', title: `Extra: ${EXTRA_LABELS.grammar}`, defaultMinutes: EXTRA_MINUTES.grammar },
-  ],
-  2: [
-    { id: 'extra-reading-section-review', title: `Extra: ${EXTRA_LABELS['reading-section-review']}`, defaultMinutes: EXTRA_MINUTES['reading-section-review'] },
-  ],
-  3: [
-    { id: 'mock-listening', title: MOCK_LABELS.listening, defaultMinutes: MOCK_MINUTES.listening },
-    { id: 'mock-speaking', title: MOCK_LABELS.speaking, defaultMinutes: MOCK_MINUTES.speaking },
-  ],
-  4: [],
-  5: [
-    { id: 'mock-listening', title: MOCK_LABELS.listening, defaultMinutes: MOCK_MINUTES.listening },
-    { id: 'mock-reading', title: MOCK_LABELS.reading, defaultMinutes: MOCK_MINUTES.reading },
-    { id: 'mock-writing', title: MOCK_LABELS.writing, defaultMinutes: MOCK_MINUTES.writing },
-    { id: 'mock-speaking', title: MOCK_LABELS.speaking, defaultMinutes: MOCK_MINUTES.speaking },
-    { id: 'extra-writing-task-1', title: `Extra: ${EXTRA_LABELS['writing-task-1']}`, defaultMinutes: EXTRA_MINUTES['writing-task-1'] },
-  ],
-  6: [
-    { id: 'extra-listening-section-review', title: `Extra: ${EXTRA_LABELS['listening-section-review']}`, defaultMinutes: EXTRA_MINUTES['listening-section-review'] },
-    { id: 'extra-writing-task-2', title: `Extra: ${EXTRA_LABELS['writing-task-2']}`, defaultMinutes: EXTRA_MINUTES['writing-task-2'] },
-    { id: 'extra-grammar', title: `Extra: ${EXTRA_LABELS.grammar}`, defaultMinutes: EXTRA_MINUTES.grammar },
-  ],
-  0: [],
+  1: [], 2: [], 3: [], 4: [], 5: [], 6: [], 0: [],
 }
 
 export const LIFE_BY_WEEKDAY = {
@@ -73,12 +63,24 @@ export const LIFE_BY_WEEKDAY = {
 }
 
 export function getTodayScheduleTasks(weekday, dateKey, customSchedule) {
-  const sched = customSchedule ?? DEFAULT_SCHEDULE
-  const list = sched?.[weekday] ?? []
+  if (!customSchedule) return []
+  const list = customSchedule?.[weekday] ?? []
   return list.map((item, idx) => ({
     ...item,
     id: `${item.uid ?? item.id}-${idx}-${dateKey}`,
     xp: 40,
+    kind: 'checkbox',
+  }))
+}
+
+// Доп. английские задания на сегодня
+export function getTodayExtraEnglishTasks(dateKey, state) {
+  const list = state?.extraEnglishToday?.[dateKey] ?? []
+  return list.map((item) => ({
+    ...item,
+    id: item.id,
+    xp: 30,
+    coins: 5,
     kind: 'checkbox',
   }))
 }

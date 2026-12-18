@@ -10,6 +10,7 @@ import Recurring from './pages/Recurring'
 import Career from './pages/Career'
 import Admission from './pages/Admission'
 import Months from './pages/Months'
+import Purchases from './pages/Purchases'
 import KoreanPopUp from './components/KoreanPopUp'
 import Reminders from './components/Reminders'
 import LoginScreen from './components/LoginScreen'
@@ -76,6 +77,7 @@ export default function App() {
             <Route path="/career" element={state && <Career state={state} setState={setState} />} />
             <Route path="/admission" element={state && <Admission state={state} setState={setState} />} />
             <Route path="/months" element={state && <Months state={state} setState={setState} />} />
+            <Route path="/purchases" element={state && <Purchases state={state} setState={setState} />} />
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
         </main>
