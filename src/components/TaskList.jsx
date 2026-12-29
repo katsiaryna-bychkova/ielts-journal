@@ -14,7 +14,21 @@ function TaskRow({
   const section = t.id?.startsWith('mock-')
     ? t.id.replace('mock-', '').split('-')[0]
     : null
+  const isWriting = section === 'writing'
   const score = section ? mockScores?.[dateKey]?.[section] : null
+
+  // Локальные поля Task 1 / Task 2 для Writing (не хранятся отдельно)
+  const [writingT1, setWritingT1] = useState('')
+  const [writingT2, setWritingT2] = useState('')
+
+  const applyWriting = (t1Raw, t2Raw) => {
+    const t1 = parseFloat(t1Raw)
+    const t2 = parseFloat(t2Raw)
+    const v1 = Number.isNaN(t1) ? 5.0 : t1
+    const v2 = Number.isNaN(t2) ? 5.0 : t2
+    const weighted = v1 * 0.33 + v2 * 0.67
+    setMockScore?.('writing', weighted.toFixed(2))
+  }
 
   return (
     <li className="rounded-2xl border border-black/5 p-3">
@@ -62,9 +76,14 @@ function TaskRow({
               + card
             </button>
           )}
-          {isMock && section && (
+          {isMock && section && !isWriting && (
             <button className="btn-ghost text-xs" onClick={() => setBandOpen((v) => !v)}>
               {score != null ? `band ${score}` : '+ band'}
+            </button>
+          )}
+          {isWriting && (
+            <button className="btn-ghost text-xs" onClick={() => setBandOpen((v) => !v)}>
+              {score != null ? `band ${Number(score).toFixed(1)}` : '+ bands'}
             </button>
           )}
         </span>
@@ -87,7 +106,7 @@ function TaskRow({
         </div>
       )}
 
-      {isMock && section && bandOpen && (
+      {isMock && section && !isWriting && bandOpen && (
         <div className="mt-2 flex items-center gap-2">
           <span className="text-xs text-ink/50">Mock band:</span>
           <input
@@ -100,6 +119,43 @@ function TaskRow({
             className="w-20 px-3 py-1.5 rounded-full border border-black/10 text-sm tabular-nums text-right bg-white"
             placeholder="0–9"
           />
+        </div>
+      )}
+
+      {isWriting && bandOpen && (
+        <div className="mt-2 flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-ink/50">Task 1 (33%):</span>
+            <input
+              type="number"
+              step="0.5"
+              min="0"
+              max="9"
+              value={writingT1}
+              onChange={(e) => {
+                setWritingT1(e.target.value)
+                applyWriting(e.target.value, writingT2)
+              }}
+              className="w-20 px-3 py-1.5 rounded-full border border-black/10 text-sm tabular-nums text-right bg-white"
+              placeholder="5.0"
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-ink/50">Task 2 (67%):</span>
+            <input
+              type="number"
+              step="0.5"
+              min="0"
+              max="9"
+              value={writingT2}
+              onChange={(e) => {
+                setWritingT2(e.target.value)
+                applyWriting(writingT1, e.target.value)
+              }}
+              className="w-20 px-3 py-1.5 rounded-full border border-black/10 text-sm tabular-nums text-right bg-white"
+              placeholder="5.0"
+            />
+          </div>
         </div>
       )}
 
