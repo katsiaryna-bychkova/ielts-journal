@@ -1,15 +1,15 @@
-import { fmtDateKey } from '../lib/date'
+import { fmtDateKey, localDateKey } from '../lib/date'
 import { dayStats } from '../lib/monthStats'
 import { Link } from 'react-router-dom'
 
-export default function CalendarHeatmap({ dayLog, schedule, onOpenDay }) {
+export default function CalendarHeatmap({ dayLog, schedule, state, onOpenDay }) {
   const days = []
   const today = new Date()
   for (let i = 27; i >= 0; i--) {
     const d = new Date(today)
     d.setDate(d.getDate() - i)
-    const key = d.toISOString().slice(0, 10)
-    const { ieltsPct, dayPct } = dayStats(dayLog, d, schedule)
+    const key = localDateKey(d)
+    const { ieltsPct, dayPct } = dayStats(dayLog, d, schedule, state)
     days.push({ key, ieltsPct, dayPct, date: d })
   }
 

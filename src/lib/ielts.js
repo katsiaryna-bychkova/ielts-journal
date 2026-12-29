@@ -13,32 +13,50 @@ export const MILESTONES = [5.0, 6.0, 7.0, 8.0]
 
 export function computeBandProgress({ mockAverage, hoursDone }) {
   const avg = mockAverage != null ? Math.min(MAX_BAND, Math.max(MIN_BAND, mockAverage)) : null
-  const hours = Math.max(0, hoursDone || 0)
+  const totalMinutes = Math.max(0, Math.round((hoursDone || 0) * 60))
+  let minutesLeft = totalMinutes
 
   let band = MIN_BAND
-  let hoursLeft = hours
-  let hoursSpentThisStep = 0
-  let hoursNeededThisStep = HALF_STEP_HOURS[5.0]
+  let minutesSpentThisStep = 0
+  let minutesNeededThisStep = HALF_STEP_HOURS[5.0] * 60
+
+  // аккумулятор реально потраченных минут в текущем целом этапе
+  let minutesSpentInInteger = 0
+  let integerFromTracked = Math.floor(band)
 
   while (band < MAX_BAND) {
     const nextHalf = Math.min(MAX_BAND, band + 0.5)
-    const need = HALF_STEP_HOURS[band] ?? 160
+    const needMin = (HALF_STEP_HOURS[band] ?? 160) * 60
 
+    // mock «бесплатно» поднимает band
     if (avg != null && avg >= nextHalf) {
       band = nextHalf
-      hoursSpentThisStep = 0
-      hoursNeededThisStep = HALF_STEP_HOURS[band] ?? need
+      minutesSpentThisStep = 0
+      minutesNeededThisStep = (HALF_STEP_HOURS[band] ?? 160) * 60
+      // при переходе на новый целый этап сбрасываем аккумулятор
+      const newInteger = Math.floor(band)
+      if (newInteger !== integerFromTracked) {
+        integerFromTracked = newInteger
+        minutesSpentInInteger = 0
+      }
       continue
     }
 
-    hoursSpentThisStep = Math.min(hoursLeft, need)
-    hoursLeft -= hoursSpentThisStep
-    hoursNeededThisStep = need
+    const spend = Math.min(minutesLeft, needMin)
+    minutesLeft -= spend
+    minutesSpentThisStep = spend
+    minutesNeededThisStep = needMin
+    minutesSpentInInteger += spend
 
-    if (hoursSpentThisStep >= need) {
+    if (spend >= needMin) {
       band = nextHalf
-      hoursSpentThisStep = 0
-      hoursNeededThisStep = HALF_STEP_HOURS[band] ?? need
+      minutesSpentThisStep = 0
+      minutesNeededThisStep = (HALF_STEP_HOURS[band] ?? 160) * 60
+      const newInteger = Math.floor(band)
+      if (newInteger !== integerFromTracked) {
+        integerFromTracked = newInteger
+        minutesSpentInInteger = 0
+      }
       continue
     }
     break
@@ -46,8 +64,8 @@ export function computeBandProgress({ mockAverage, hoursDone }) {
 
   const from = band
   const to = Math.min(MAX_BAND, band + 0.5)
-  const need = HALF_STEP_HOURS[from] ?? 160
-  const hoursFraction = Math.min(1, hoursSpentThisStep / need)
+  const needMin = (HALF_STEP_HOURS[from] ?? 160) * 60
+  const hoursFraction = Math.min(1, minutesSpentThisStep / needMin)
   const mockFraction = (avg != null && avg > from)
     ? Math.min(1, (avg - from) / (to - from))
     : 0
@@ -56,22 +74,22 @@ export function computeBandProgress({ mockAverage, hoursDone }) {
   const overallBand = from + stageFraction * (to - from)
   const overallFraction = (overallBand - MIN_BAND) / (MAX_BAND - MIN_BAND)
 
-  // Целый этап: 5→6, 6→7, 7→8
   let integerFrom = Math.floor(overallBand)
   if (integerFrom < 5) integerFrom = 5
   if (integerFrom >= 8) integerFrom = 7
   const integerTo = integerFrom + 1
-
   const integerFraction = Math.min(1, Math.max(0, overallBand - integerFrom))
 
-  // Часы, нужные на целый этап (сумма двух полу-шагов)
-  const integerHoursNeeded =
-    (HALF_STEP_HOURS[integerFrom] ?? 160) +
-    (HALF_STEP_HOURS[integerFrom + 0.5] ?? 160)
+  const integerMinutesNeeded =
+    ((HALF_STEP_HOURS[integerFrom] ?? 160) +
+     (HALF_STEP_HOURS[integerFrom + 0.5] ?? 160)) * 60
 
-  // Сколько часов уже потрачено внутри текущего целого этапа (приближённо)
-  const hoursSpentInInteger =
-    Math.round(integerFraction * integerHoursNeeded)
+  // реально потраченные минуты в текущем целом этапе
+  // если integerFrom совпадает с тем, что мы трекали — берём аккумулятор,
+  // иначе (mock перескочил этап) — считаем по fraction как fallback
+  const integerMinutesSpent = (integerFrom === integerFromTracked)
+    ? minutesSpentInInteger
+    : Math.round(integerFraction * integerMinutesNeeded)
 
   return {
     band: overallBand,
@@ -79,8 +97,11 @@ export function computeBandProgress({ mockAverage, hoursDone }) {
     integerFrom,
     integerTo,
     integerFraction,
-    integerHoursNeeded,
-    integerHoursSpent: hoursSpentInInteger,
-    hoursDone: hours,
+    integerHoursNeeded: Math.round(integerMinutesNeeded / 60),
+    integerMinutesNeeded,
+    integerMinutesSpent,
+    integerHoursSpent: Math.round(integerMinutesSpent / 60),
+    hoursDone: totalMinutes,
+    minutesDone: totalMinutes,
   }
 }

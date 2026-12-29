@@ -11,10 +11,10 @@ import ThemeFocus from '../components/ThemeFocus'
 import ImportantToday from '../components/ImportantToday'
 import DayModal from './DayModal'
 import { DAILY_SCHOOL, IELTS_DAILY_TASKS } from '../data/tasks'
-import { getTodayScheduleTasks } from '../data/schedule'
+import { getTodayScheduleTasks, getTodayExtraEnglishTasks } from '../data/schedule'
 import { todayKey, syncIeltsBasic } from '../lib/storage'
 import { COINS_DAY_FULL, COINS_IELTS_FULL, COINS_LEVEL_UP, levelFromXp } from '../lib/game'
-import { countFullDaysThisMonth, totalMinutesDone } from '../lib/monthStats'
+import { countFullDaysThisMonth, totalMinutesDone, getHomeworkTask } from '../lib/monthStats'
 
 const COINS_TASK = 1
 const COINS_EXTRA_FULL = 10
@@ -28,26 +28,36 @@ export default function Dashboard({ state, setState }) {
   const [openDay, setOpenDay] = useState(null)
 
   const ieltsBasicTasks = useMemo(() => IELTS_DAILY_TASKS.filter((t) => !t.extra), [])
-  const ieltsExtraTasks = useMemo(() => {
-    const dyn = getTodayScheduleTasks(wd, key, state.schedule)
-    return [...IELTS_DAILY_TASKS.filter((t) => t.extra), ...dyn]
-  }, [wd, key, state.schedule])
-
-  const ieltsAllTasks = useMemo(
-    () => [...ieltsBasicTasks, ...ieltsExtraTasks],
-    [ieltsBasicTasks, ieltsExtraTasks]
+  const extraEnglishToday = useMemo(
+    () => getTodayExtraEnglishTasks(key, state),
+    [key, state.extraEnglishToday]
   )
-  const dayTasks = useMemo(() => [...ieltsAllTasks, ...DAILY_SCHOOL], [ieltsAllTasks])
+  const scheduledTasks = useMemo(
+    () => getTodayScheduleTasks(wd, key, state.schedule),
+    [wd, key, state.schedule]
+  )
+  const homeworkTask = useMemo(
+    () => getHomeworkTask(key, state),
+    [key, state.homework]
+  )
 
-  const extraTasks = useMemo(() => IELTS_DAILY_TASKS.filter((t) => t.extra), [])
-  const scheduledTasks = useMemo(() => getTodayScheduleTasks(wd, key, state.schedule), [wd, key, state.schedule])
+  const englishTasks = useMemo(() => [
+    ...ieltsBasicTasks,
+    ...IELTS_DAILY_TASKS.filter((t) => t.extra),
+    ...scheduledTasks,
+    ...extraEnglishToday,
+    ...(homeworkTask ? [homeworkTask] : []),
+  ], [ieltsBasicTasks, scheduledTasks, extraEnglishToday, homeworkTask])
+
+  const dayTasks = useMemo(() => [...englishTasks, ...DAILY_SCHOOL], [englishTasks])
 
   const doneDayCount = dayTasks.filter((t) => doneIds.includes(t.id)).length
   const totalDayCount = dayTasks.length
 
-  const isIeltsFull = ieltsAllTasks.every((t) => doneIds.includes(t.id))
+  const isIeltsFull = englishTasks.every((t) => doneIds.includes(t.id))
   const isDayFull = dayTasks.every((t) => doneIds.includes(t.id))
 
+  const extraTasks = useMemo(() => IELTS_DAILY_TASKS.filter((t) => t.extra), [])
   const isExtraFull = extraTasks.length > 0 && extraTasks.every((t) => doneIds.includes(t.id))
   const isScheduledFull = scheduledTasks.length > 0 && scheduledTasks.every((t) => doneIds.includes(t.id))
 
@@ -69,7 +79,7 @@ export default function Dashboard({ state, setState }) {
     ? allScores.reduce((s, v) => s + v, 0) / allScores.length
     : null
 
-  const hoursDone = totalMinutesDone(state.timeLog, state.dayLog, state.schedule) / 60
+  const hoursDone = totalMinutesDone(state.timeLog, state.dayLog, state.schedule, state) / 60
 
   useEffect(() => {
     setState((prev) => {
@@ -153,7 +163,16 @@ export default function Dashboard({ state, setState }) {
       }
       rewarded[key] = [...todayRewarded]
 
-      log[key] = { done: [...cur] }
+      // снапшот английских задач дня — для стабильного подсчёта часов
+      const snapshot = englishTasks.map((t) => ({
+        id: t.id,
+        title: t.title,
+        defaultMinutes: t.defaultMinutes ?? t.minutes ?? 0,
+        xp: t.xp,
+        coins: t.coins ?? 0,
+      }))
+
+      log[key] = { done: [...cur], tasks: snapshot }
       return {
         ...prev,
         dayLog: log,
@@ -214,7 +233,7 @@ export default function Dashboard({ state, setState }) {
     })
   }
 
-  const fullDaysThisMonth = countFullDaysThisMonth(state.dayLog, new Date(), state.schedule)
+  const fullDaysThisMonth = countFullDaysThisMonth(state.dayLog, new Date(), state.schedule, state)
 
   return (
     <div className="p-4 md:p-8 space-y-4 md:space-y-6">
@@ -257,7 +276,7 @@ export default function Dashboard({ state, setState }) {
           onUpdateDetails={updatePurchaseDetails}
           onRemove={removePurchase}
         />
-        <CalendarHeatmap dayLog={state.dayLog} schedule={state.schedule} onOpenDay={setOpenDay} />
+        <CalendarHeatmap dayLog={state.dayLog} schedule={state.schedule} state={state} onOpenDay={setOpenDay} />
       </div>
 
       <div className="hidden lg:grid lg:grid-cols-3 lg:gap-6 lg:items-start">
@@ -268,7 +287,7 @@ export default function Dashboard({ state, setState }) {
           </div>
           <HabitList tasks={DAILY_SCHOOL} doneIds={doneIds} onToggle={toggle} />
           <HanjinQuote />
-          <CalendarHeatmap dayLog={state.dayLog} schedule={state.schedule} onOpenDay={setOpenDay} />
+          <CalendarHeatmap dayLog={state.dayLog} schedule={state.schedule} state={state} onOpenDay={setOpenDay} />
         </div>
         <aside className="space-y-6">
           <HanjinCard />

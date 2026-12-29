@@ -70,6 +70,7 @@ export function getTodayScheduleTasks(weekday, dateKey, customSchedule) {
     id: `${item.uid ?? item.id}-${idx}-${dateKey}`,
     xp: 40,
     kind: 'checkbox',
+    defaultMinutes: item.defaultMinutes ?? 0,
   }))
 }
 
@@ -82,5 +83,6 @@ export function getTodayExtraEnglishTasks(dateKey, state) {
     xp: 30,
     coins: 5,
     kind: 'checkbox',
+    defaultMinutes: item.minutes ?? item.defaultMinutes ?? 30,
   }))
 }

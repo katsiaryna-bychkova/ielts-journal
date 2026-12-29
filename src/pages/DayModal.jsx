@@ -1,12 +1,16 @@
-import { getDayTasks, getDayIeltsTasks, minutesForTask, fmtDuration } from '../lib/monthStats'
+import {
+  getDayTasksSnapshot,
+  getDayEnglishTasksSnapshot,
+  minutesForTask,
+  fmtDuration,
+} from '../lib/monthStats'
 import { fmtDateKey } from '../lib/date'
 import AutoTextarea from '../components/AutoTextarea'
 
 export default function DayModal({ dateKey, state, setState, onClose }) {
-  const date = new Date(dateKey + 'T00:00:00')
   const doneIds = state.dayLog[dateKey]?.done ?? []
-  const allTasks = getDayTasks(date, state.schedule)
-  const ieltsIds = new Set(getDayIeltsTasks(date, state.schedule).map((t) => t.id))
+  const allTasks = getDayTasksSnapshot(dateKey, state)
+  const englishIds = new Set(getDayEnglishTasksSnapshot(dateKey, state).map((t) => t.id))
 
   const toggle = (task) => {
     setState((prev) => {
@@ -15,7 +19,7 @@ export default function DayModal({ dateKey, state, setState, onClose }) {
       let deltaXp = 0, deltaCoins = 0
       if (cur.has(task.id)) { cur.delete(task.id); deltaXp = -task.xp; deltaCoins = -(task.coins ?? 0) }
       else { cur.add(task.id); deltaXp = task.xp; deltaCoins = task.coins ?? 0 }
-      log[dateKey] = { done: [...cur] }
+      log[dateKey] = { ...(log[dateKey] ?? {}), done: [...cur] }
       return {
         ...prev,
         dayLog: log,
@@ -58,7 +62,7 @@ export default function DayModal({ dateKey, state, setState, onClose }) {
         <ul className="space-y-2">
           {allTasks.map((t) => {
             const done = doneIds.includes(t.id)
-            const isIelts = ieltsIds.has(t.id)
+            const isEnglish = englishIds.has(t.id)
             const note = state.links?.[dateKey]?.[t.id]?.note ?? ''
             return (
               <li key={t.id} className="rounded-xl border border-black/5 px-3 py-2">
@@ -72,7 +76,7 @@ export default function DayModal({ dateKey, state, setState, onClose }) {
                     {done ? '✓' : ''}
                   </button>
                   <span className={`flex-1 ${done ? 'line-through text-ink/40' : ''}`}>{t.title}</span>
-                  {isIelts && (
+                  {isEnglish && (
                     <input
                       type="number"
                       min="0"
@@ -101,7 +105,7 @@ export default function DayModal({ dateKey, state, setState, onClose }) {
 
         <p className="text-xs text-ink/50 mt-3">
           IELTS time for this day: {fmtDuration(
-            getDayIeltsTasks(date, state.schedule).reduce(
+            getDayEnglishTasksSnapshot(dateKey, state).reduce(
               (s, t) => s + minutesForTask(t, state.timeLog, dateKey), 0
             )
           )}

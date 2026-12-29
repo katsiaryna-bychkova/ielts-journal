@@ -23,7 +23,8 @@ export default function Reminders({ state, setState }) {
         const diff = target - nowMin
         for (const [label, delta] of [['1h', 60], ['5m', 5]]) {
           const key = `${today}_${t.id}_${label}`
-          if (diff === delta && !fired[key]) {
+          // срабатываем, когда до события <= delta и ещё не срабатывало
+          if (diff <= delta && diff > 0 && !fired[key]) {
             setPopup({ title: t.title, time: t.time, label })
             setState((prev) => ({
               ...prev,

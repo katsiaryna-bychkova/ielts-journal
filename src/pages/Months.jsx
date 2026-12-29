@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { fmtDateKey } from '../lib/date'
+import { fmtDateKey, localDateKey } from '../lib/date'
 import { dayStats, monthMinutesDone, fmtDuration } from '../lib/monthStats'
 import DayModal from './DayModal'
 
@@ -21,12 +21,12 @@ export default function Months({ state, setState }) {
   const days = []
   for (let d = 1; d <= daysInMonth; d++) {
     const date = new Date(y, m, d)
-    const key = date.toISOString().slice(0, 10)
-    const st = dayStats(state.dayLog, date, state.schedule)
+    const key = localDateKey(date)
+    const st = dayStats(state.dayLog, date, state.schedule, state)
     days.push({ key, date, ...st })
   }
 
-  const totalMin = monthMinutesDone(cursor, state.timeLog, state.dayLog, state.schedule)
+  const totalMin = monthMinutesDone(cursor, state.timeLog, state.dayLog, state.schedule, state)
   const monthLabel = cursor.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
 
   return (

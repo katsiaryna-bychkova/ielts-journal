@@ -263,20 +263,11 @@ export default function Recurring({ state, setState }) {
               .filter((r) => (!r.from || key >= r.from) && (!r.to || key <= r.to))
               .sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'))
 
-            // Задачи, которые нужно показать в этот день:
-            // - разовые на этот день (date === key)
-            // - задачи с периодом: показываем в первый день (date) и в последний (deadline),
-            //   если deadlineTime задан ИЛИ даты в разных месяцах.
-            //   В остальные дни — только полоса дедлайна.
             const dayTasks = tasks
               .filter((t) => {
                 if (t.done) return false
-                if (t.date === key && t.deadline) {
-                  // период: показываем в первый день
-                  return true
-                }
+                if (t.date === key && t.deadline) return true
                 if (t.deadline === key && t.date) {
-                  // период: показываем в последний день, если есть deadlineTime или другой месяц
                   return !!t.deadlineTime || !sameMonth(t.date, t.deadline)
                 }
                 if (t.date === key && !t.deadline) return true

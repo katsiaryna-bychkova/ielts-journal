@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { todayKey } from '../lib/storage'
+import { localDateKey } from '../lib/date'
 
 export default function Habits({ state, setState }) {
   const [newHabit, setNewHabit] = useState('')
@@ -13,7 +14,7 @@ export default function Habits({ state, setState }) {
   for (let i = 6; i >= 0; i--) {
     const d = new Date(today)
     d.setDate(d.getDate() - i)
-    days.push({ key: d.toISOString().slice(0, 10), label: d.toLocaleDateString('en-US', { weekday: 'short' }) })
+    days.push({ key: localDateKey(d), label: d.toLocaleDateString('en-US', { weekday: 'short' }) })
   }
 
   const toggleHabit = (habitId, dateKey) => {
@@ -33,7 +34,7 @@ export default function Habits({ state, setState }) {
       for (let i = 0; i < 3; i++) {
         const c = new Date(d)
         c.setDate(d.getDate() - i)
-        last3.push(c.toISOString().slice(0, 10))
+        last3.push(localDateKey(c))
       }
       const all3 = last3.every((k) => row[k])
       if (all3 && rewards[habitId] !== dateKey) {

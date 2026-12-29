@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import TaskList from '../components/TaskList'
 import ScheduleModal from '../components/ScheduleModal'
+import AutoTextarea from '../components/AutoTextarea'
 import { IELTS_DAILY_TASKS, DAILY_SCHOOL } from '../data/tasks'
 import { getTodayScheduleTasks, EXTRA_ENGLISH_TASKS, getTodayExtraEnglishTasks } from '../data/schedule'
 import { getCurrentTheme } from '../data/themes'
@@ -11,7 +12,7 @@ import {
   countFullIeltsDaysThisMonth,
   dayMinutesDone, dayMinutesPlanned,
   weekMinutesDone, monthMinutesDone, totalMinutesDone,
-  fmtDuration,
+  fmtDuration, getHomeworkTask, HOMEWORK_TASK_ID,
 } from '../lib/monthStats'
 
 export default function Ielts({ state, setState }) {
@@ -25,18 +26,43 @@ export default function Ielts({ state, setState }) {
 
   const scheduledTasks = getTodayScheduleTasks(weekday, key, state.schedule)
   const extraEnglishToday = getTodayExtraEnglishTasks(key, state)
+  const homeworkTask = useMemo(
+    () => getHomeworkTask(key, state),
+    [key, state.homework]
+  )
+  const homeworkActive = !!state.homework?.[key]
+  const homeworkDetails = state.links?.[key]?.[HOMEWORK_TASK_ID]?.note ?? ''
+  const homeworkMinutes = state.timeLog?.[key]?.[HOMEWORK_TASK_ID] ?? ''
+  const homeworkDone = doneIds.includes(HOMEWORK_TASK_ID)
 
   const { theme, isReview } = getCurrentTheme()
   const themeLabel = isReview ? 'review' : theme.title
 
-  const fullIeltsDays = countFullIeltsDaysThisMonth(state.dayLog, new Date(), state.schedule)
+  const fullIeltsDays = countFullIeltsDaysThisMonth(state.dayLog, new Date(), state.schedule, state)
 
   const allTasks = useMemo(() => [
     ...IELTS_DAILY_TASKS,
     ...scheduledTasks,
     ...DAILY_SCHOOL,
     ...extraEnglishToday,
-  ], [scheduledTasks, extraEnglishToday])
+    ...(homeworkTask ? [homeworkTask] : []),
+  ], [scheduledTasks, extraEnglishToday, homeworkTask])
+
+  const buildEnglishSnapshot = (stateObj) => {
+    const hw = getHomeworkTask(key, stateObj)
+    return [
+      ...IELTS_DAILY_TASKS,
+      ...getTodayScheduleTasks(weekday, key, stateObj.schedule),
+      ...getTodayExtraEnglishTasks(key, stateObj),
+      ...(hw ? [hw] : []),
+    ].map((t) => ({
+      id: t.id,
+      title: t.title,
+      defaultMinutes: t.defaultMinutes ?? t.minutes ?? 0,
+      xp: t.xp,
+      coins: t.coins ?? 0,
+    }))
+  }
 
   const toggle = (task) => {
     setState((prev) => {
@@ -63,7 +89,9 @@ export default function Ielts({ state, setState }) {
         }
       }
 
-      log[key] = { done: [...cur] }
+      const englishSnapshot = buildEnglishSnapshot(prev)
+
+      log[key] = { done: [...cur], tasks: englishSnapshot }
       return {
         ...prev,
         dayLog: log,
@@ -94,6 +122,70 @@ export default function Ielts({ state, setState }) {
       else day[taskId] = n
       tl[key] = day
       return { ...prev, timeLog: tl }
+    })
+  }
+
+  const addHomework = () => {
+    setState((prev) => {
+      const nextState = {
+        ...prev,
+        homework: { ...(prev.homework ?? {}), [key]: true },
+      }
+      const log = { ...(prev.dayLog ?? {}) }
+      log[key] = {
+        ...(log[key] ?? {}),
+        tasks: buildEnglishSnapshot(nextState),
+      }
+      return { ...nextState, dayLog: log }
+    })
+  }
+
+  const removeHomework = () => {
+    setState((prev) => {
+      const hwTaskBefore = getHomeworkTask(key, prev)
+      const nextHomework = { ...(prev.homework ?? {}) }
+      delete nextHomework[key]
+      const nextState = { ...prev, homework: nextHomework }
+
+      const log = { ...(prev.dayLog ?? {}) }
+      const day = { ...(log[key] ?? {}) }
+      const done = new Set(day.done ?? [])
+      let deltaXp = 0, deltaCoins = 0
+
+      if (done.has(HOMEWORK_TASK_ID)) {
+        done.delete(HOMEWORK_TASK_ID)
+        if (hwTaskBefore) {
+          deltaXp = -(hwTaskBefore.xp ?? 0)
+          deltaCoins = -(hwTaskBefore.coins ?? 0)
+        }
+      }
+
+      day.done = [...done]
+      day.tasks = buildEnglishSnapshot(nextState)
+      log[key] = day
+
+      const links = { ...(prev.links ?? {}) }
+      if (links[key]) {
+        const lday = { ...links[key] }
+        delete lday[HOMEWORK_TASK_ID]
+        links[key] = lday
+      }
+
+      const timeLog = { ...(prev.timeLog ?? {}) }
+      if (timeLog[key]) {
+        const tday = { ...timeLog[key] }
+        delete tday[HOMEWORK_TASK_ID]
+        timeLog[key] = tday
+      }
+
+      return {
+        ...nextState,
+        dayLog: log,
+        links,
+        timeLog,
+        xp: Math.max(0, prev.xp + deltaXp),
+        coins: Math.max(0, prev.coins + deltaCoins),
+      }
     })
   }
 
@@ -131,7 +223,6 @@ export default function Ielts({ state, setState }) {
     ? sectionAveragesList.reduce((s, v) => s + v, 0) / sectionAveragesList.length
     : null
 
-  // --- Доп. английские задания ---
   const customExtra = state.extraEnglishCustom ?? []
   const allExtraTemplates = [...EXTRA_ENGLISH_TASKS, ...customExtra]
 
@@ -211,6 +302,8 @@ export default function Ielts({ state, setState }) {
     })
   }
 
+  const hasExtraList = (homeworkActive && homeworkTask) || extraEnglishToday.length > 0
+
   return (
     <div className="p-4 md:p-8 space-y-4 md:space-y-6">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
@@ -231,20 +324,20 @@ export default function Ielts({ state, setState }) {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
           <div>
             <span className="text-ink/50 text-xs block">Today</span>
-            <b>{fmtDuration(dayMinutesDone(now, state.timeLog, state.dayLog, state.schedule))}</b>
-            <span className="text-ink/40"> / {fmtDuration(dayMinutesPlanned(now, state.timeLog, state.schedule))}</span>
+            <b>{fmtDuration(dayMinutesDone(now, state.timeLog, state.dayLog, state.schedule, state))}</b>
+            <span className="text-ink/40"> / {fmtDuration(dayMinutesPlanned(now, state.timeLog, state.schedule, state))}</span>
           </div>
           <div>
             <span className="text-ink/50 text-xs block">This week</span>
-            <b>{fmtDuration(weekMinutesDone(now, state.timeLog, state.dayLog, state.schedule))}</b>
+            <b>{fmtDuration(weekMinutesDone(now, state.timeLog, state.dayLog, state.schedule, state))}</b>
           </div>
           <div>
             <span className="text-ink/50 text-xs block">This month</span>
-            <b>{fmtDuration(monthMinutesDone(now, state.timeLog, state.dayLog, state.schedule))}</b>
+            <b>{fmtDuration(monthMinutesDone(now, state.timeLog, state.dayLog, state.schedule, state))}</b>
           </div>
           <div>
             <span className="text-ink/50 text-xs block">Total</span>
-            <b>{fmtDuration(totalMinutesDone(state.timeLog, state.dayLog, state.schedule))}</b>
+            <b>{fmtDuration(totalMinutesDone(state.timeLog, state.dayLog, state.schedule, state))}</b>
           </div>
         </div>
       </div>
@@ -412,11 +505,17 @@ export default function Ielts({ state, setState }) {
         </div>
       )}
 
-      {/* --- Доп. английские задания --- */}
       <div className="card">
         <div className="flex items-baseline justify-between mb-3">
           <h3 className="font-display text-xl">Extra English tasks</h3>
-          <span className="text-xs text-ink/50">+30 XP · +5 🪙 each</span>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-ink/50">+30 XP · +5 🪙 each</span>
+            {!homeworkActive && (
+              <button className="btn-ghost text-xs" onClick={addHomework}>
+                + homework
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="flex flex-col md:flex-row gap-2 mb-3">
@@ -465,8 +564,63 @@ export default function Ielts({ state, setState }) {
           )}
         </div>
 
-        {extraEnglishToday.length > 0 && (
-          <ul className="space-y-1">
+        {hasExtraList && (
+          <ul className="space-y-2">
+            {homeworkActive && homeworkTask && (
+              <li className="rounded-2xl border border-black/5 p-3">
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={() => toggle(homeworkTask)}
+                    className={`w-6 h-6 rounded-full border grid place-items-center transition shrink-0 ${
+                      homeworkDone ? 'bg-moss border-moss text-white' : 'border-ink/20'
+                    }`}
+                  >
+                    {homeworkDone ? '✓' : ''}
+                  </button>
+
+                  <span className={`flex-1 min-w-0 truncate ${homeworkDone ? 'line-through text-ink/40' : ''}`}>
+                    Homework from English tutor
+                  </span>
+
+                  <span className="flex items-center gap-1 shrink-0 w-[88px] justify-end">
+                    <input
+                      type="number"
+                      min="0"
+                      placeholder="min"
+                      value={homeworkMinutes}
+                      onChange={(e) => setMinutes(HOMEWORK_TASK_ID, e.target.value)}
+                      className="w-14 px-2 py-1 rounded-full border border-black/10 text-xs tabular-nums text-right bg-white"
+                      title="minutes (counts toward IELTS time)"
+                    />
+                    <span className="text-[10px] text-ink/40">min</span>
+                  </span>
+
+                  <span className="text-xs text-gold font-semibold shrink-0 w-16 text-right tabular-nums">
+                    +{homeworkTask.xp} XP
+                  </span>
+                  <span className="text-xs text-ink/50 font-semibold shrink-0">+5 🪙</span>
+
+                  <button
+                    onClick={removeHomework}
+                    className="text-ink/40 hover:text-red-500 text-lg leading-none shrink-0"
+                    title="remove homework"
+                  >
+                    ×
+                  </button>
+                </div>
+
+                <details className="mt-2">
+                  <summary className="text-xs text-ink/50 cursor-pointer">details</summary>
+                  <AutoTextarea
+                    value={homeworkDetails}
+                    onChange={(e) => onSaveLink(key, HOMEWORK_TASK_ID, { note: e.target.value })}
+                    placeholder="what was the homework / what did I do…"
+                    className="mt-1"
+                  />
+                </details>
+              </li>
+            )}
+
             {extraEnglishToday.map((t) => {
               const done = doneIds.includes(t.id)
               return (

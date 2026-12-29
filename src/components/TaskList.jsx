@@ -111,14 +111,16 @@ function TaskRow({
         </div>
       )}
 
-      <details className="mt-2">
-        <summary className="text-xs text-ink/50 cursor-pointer">details</summary>
-        <AutoTextarea
-          defaultValue={link.note ?? ''}
-          onBlur={(e) => onSaveLink?.(dateKey, t.id, { note: e.target.value })}
-          className="mt-1"
-        />
-      </details>
+      {t.kind !== 'link' && (
+        <details className="mt-2">
+          <summary className="text-xs text-ink/50 cursor-pointer">details</summary>
+          <AutoTextarea
+            defaultValue={link.note ?? ''}
+            onBlur={(e) => onSaveLink?.(dateKey, t.id, { note: e.target.value })}
+            className="mt-1"
+          />
+        </details>
+      )}
 
       {t.defaultMinutes != null && !timeLog?.[dateKey]?.[t.id] && (
         <div className="text-[10px] text-ink/30 mt-1">default: {t.defaultMinutes} min</div>

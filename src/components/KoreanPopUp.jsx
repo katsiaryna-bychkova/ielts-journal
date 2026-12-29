@@ -34,7 +34,8 @@ export default function KoreanPopUp({ words }) {
   const [popup, setPopup] = useState(null)
   const [dir, setDir] = useState('kr-ru')
   const [answer, setAnswer] = useState('')
-  const [checked, setChecked] = useState(null) // null | true | false
+  const [checked, setChecked] = useState(null)
+  const [round, setRound] = useState(0)
 
   useEffect(() => {
     if (!words || words.length === 0) return
@@ -61,7 +62,7 @@ export default function KoreanPopUp({ words }) {
     }, delay)
 
     return () => clearTimeout(timer)
-  }, [words])
+  }, [words, round])
 
   if (!popup) return null
 
@@ -79,6 +80,7 @@ export default function KoreanPopUp({ words }) {
     setPopup(null)
     setAnswer('')
     setChecked(null)
+    setRound((r) => r + 1) // перезапускаем таймер
   }
 
   return (
