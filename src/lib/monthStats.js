@@ -16,7 +16,6 @@ export function getHomeworkTask(dateKey, state) {
   }
 }
 
-// --- Английские задачи дня (для IELTS scale → 8.0 и Time on IELTS) ---
 export function getDayEnglishTasks(date, customSchedule, state) {
   const wd = date.getDay()
   const key = localDateKey(date)
@@ -30,17 +29,14 @@ export function getDayEnglishTasks(date, customSchedule, state) {
   ]
 }
 
-// --- Все задачи дня (для Day productivity и dayPct) ---
 export function getDayTasks(date, customSchedule, state) {
   return [...getDayEnglishTasks(date, customSchedule, state), ...DAILY_SCHOOL]
 }
 
-// Обратная совместимость
 export function getDayIeltsTasks(date, customSchedule, state) {
   return getDayEnglishTasks(date, customSchedule, state)
 }
 
-// --- Снапшоты: стабильный расчёт для прошлых дат ---
 export function getDayEnglishTasksSnapshot(dateKey, state) {
   const snap = state.dayLog?.[dateKey]?.tasks
   let list
@@ -116,19 +112,10 @@ export function minutesForTask(task, timeLog, dateKey) {
   return task.defaultMinutes ?? task.minutes ?? 0
 }
 
-// Старые данные без снапшота: считаем всё, что записано в timeLog за день
-function dayMinutesDoneLegacy(dateKey, timeLog) {
-  const day = timeLog?.[dateKey] ?? {}
-  return Object.values(day).reduce((s, v) => s + (typeof v === 'number' ? v : 0), 0)
-}
-
 export function dayMinutesDone(date, timeLog, dayLog, customSchedule, state) {
   const key = localDateKey(date)
-  const snap = state.dayLog?.[key]?.tasks
-  if (!Array.isArray(snap) || snap.length === 0) {
-    return dayMinutesDoneLegacy(key, timeLog)
-  }
   const done = dayLog?.[key]?.done ?? []
+  if (done.length === 0) return 0
   return getDayEnglishTasksSnapshot(key, state)
     .filter((t) => done.includes(t.id))
     .reduce((sum, t) => sum + minutesForTask(t, timeLog, key), 0)
