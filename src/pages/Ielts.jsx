@@ -348,9 +348,20 @@ export default function Ielts({ state, setState }) {
     }))
   }
 
-  const selectedDayCards = selectedCardDay
-    ? cards.filter((c) => getCardStatusOnDay(c, selectedCardDay) === 'due')
-    : []
+  const cardsAddedOnDay = (dateKey) => cards.filter((c) => c.learnedAt && localDateKey(new Date(c.learnedAt)) === dateKey)
+  const cardsReviewedOnDay = (dateKey) => cards.filter((c) => c.lastReviewedAt && localDateKey(new Date(c.lastReviewedAt)) === dateKey)
+  const cardsMissedOnDay = (dateKey) => {
+    const due = cards.filter((c) => {
+      const st = getCardStatusOnDay(c, dateKey)
+      return st === 'due'
+    })
+    const reviewedIds = new Set(cardsReviewedOnDay(dateKey).map((c) => c.id))
+    return due.filter((c) => !reviewedIds.has(c.id))
+  }
+
+  const selectedDayAdded = selectedCardDay ? cardsAddedOnDay(selectedCardDay) : []
+  const selectedDayReviewed = selectedCardDay ? cardsReviewedOnDay(selectedCardDay) : []
+  const selectedDayMissed = selectedCardDay ? cardsMissedOnDay(selectedCardDay) : []
 
   return (
     <div className="p-4 md:p-8 space-y-4 md:space-y-6">
@@ -733,6 +744,10 @@ export default function Ielts({ state, setState }) {
               </button>
             </div>
 
+            <p className="text-[10px] text-ink/40 mb-1">
+              В клетке: added / reviewed. Клик — подробности.
+            </p>
+
             <div className="grid grid-cols-7 gap-1 text-[10px] text-ink/40 mb-1">
               {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
                 <div key={d} className="text-center">{d}</div>
@@ -746,52 +761,97 @@ export default function Ielts({ state, setState }) {
               {Array.from({ length: cardMonthDays.daysInMonth }, (_, i) => {
                 const d = new Date(cardMonthDays.y, cardMonthDays.m, i + 1)
                 const dateKey = localDateKey(d)
-                const dueCount = cards.filter((c) => getCardStatusOnDay(c, dateKey) === 'due').length
+                const addedCount = cardsAddedOnDay(dateKey).length
+                const reviewedCount = cardsReviewedOnDay(dateKey).length
                 const isSel = selectedCardDay === dateKey
                 return (
                   <button
                     key={dateKey}
                     onClick={() => setSelectedCardDay(isSel ? null : dateKey)}
-                    className={`h-12 rounded-lg border text-xs flex flex-col items-center justify-center transition ${
+                    className={`h-14 rounded-lg border text-xs flex flex-col items-center justify-center transition ${
                       isSel ? 'border-moss border-2 bg-sage/30' : 'border-black/5 hover:bg-sage/20'
                     }`}
-                    title={`${fmtDateKey(dateKey)} — due: ${dueCount}`}
+                    title={`${fmtDateKey(dateKey)} — added ${addedCount} / reviewed ${reviewedCount}`}
                   >
-                    <span className="text-ink/70">{i + 1}</span>
-                    {dueCount > 0 && <span className="text-gold font-semibold">{dueCount}</span>}
+                    <span className="text-ink/70 text-[11px]">{i + 1}</span>
+                    <span className="tabular-nums text-[10px]">
+                      <span className="text-moss font-semibold">{addedCount}</span>
+                      <span className="text-ink/30"> / </span>
+                      <span className="text-gold font-semibold">{reviewedCount}</span>
+                    </span>
                   </button>
                 )
               })}
             </div>
 
             {selectedCardDay && (
-              <div className="mt-4 pt-4 border-t border-black/5">
-                <div className="flex items-center justify-between mb-2">
+              <div className="mt-4 pt-4 border-t border-black/5 space-y-3">
+                <div className="flex items-center justify-between">
                   <h3 className="font-display text-lg">{fmtDateKey(selectedCardDay)}</h3>
                   <button className="btn-ghost text-xs" onClick={() => addCardForDate(selectedCardDay)}>
                     + card for this day
                   </button>
                 </div>
 
-                {selectedDayCards.length === 0 ? (
-                  <p className="text-xs text-ink/50">No cards due on this day.</p>
-                ) : (
-                  <ul className="space-y-1">
-                    {selectedDayCards.map((c) => (
-                      <li key={c.id} className="flex items-center gap-2 text-sm border border-black/5 rounded-xl px-3 py-1.5">
-                        <span className="w-2 h-2 rounded-full bg-gold shrink-0" />
-                        <span className="text-xs text-ink/50 w-16 shrink-0">{fmtDateKey(localDateKey(new Date(c.learnedAt)))}</span>
-                        <span className="flex-1 truncate text-ink/80">{c.note || '(no note)'}</span>
-                        <button
-                          className="btn-ghost text-xs"
-                          onClick={() => markCardReviewedOnDate(c.id, selectedCardDay)}
-                        >
-                          reviewed ✓
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                <div>
+                  <div className="text-xs text-ink/50 mb-1">
+                    Added on this day ({selectedDayAdded.length})
+                  </div>
+                  {selectedDayAdded.length === 0 ? (
+                    <p className="text-xs text-ink/40">No cards added.</p>
+                  ) : (
+                    <ul className="space-y-1">
+                      {selectedDayAdded.map((c) => (
+                        <li key={c.id} className="flex items-center gap-2 text-sm border border-black/5 rounded-xl px-3 py-1.5">
+                          <span className="w-2 h-2 rounded-full bg-moss shrink-0" />
+                          <span className="flex-1 truncate text-ink/80">{c.note || '(no note)'}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                <div>
+                  <div className="text-xs text-ink/50 mb-1">
+                    Reviewed on this day ({selectedDayReviewed.length})
+                  </div>
+                  {selectedDayReviewed.length === 0 ? (
+                    <p className="text-xs text-ink/40">No reviews.</p>
+                  ) : (
+                    <ul className="space-y-1">
+                      {selectedDayReviewed.map((c) => (
+                        <li key={c.id} className="flex items-center gap-2 text-sm border border-black/5 rounded-xl px-3 py-1.5">
+                          <span className="w-2 h-2 rounded-full bg-gold shrink-0" />
+                          <span className="flex-1 truncate text-ink/80">{c.note || '(no note)'}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                <div>
+                  <div className="text-xs text-ink/50 mb-1">
+                    Missed reviews — should have been reviewed ({selectedDayMissed.length})
+                  </div>
+                  {selectedDayMissed.length === 0 ? (
+                    <p className="text-xs text-ink/40">Nothing missed.</p>
+                  ) : (
+                    <ul className="space-y-1">
+                      {selectedDayMissed.map((c) => (
+                        <li key={c.id} className="flex items-center gap-2 text-sm border border-black/5 rounded-xl px-3 py-1.5">
+                          <span className="w-2 h-2 rounded-full bg-red-400 shrink-0" />
+                          <span className="flex-1 truncate text-ink/80">{c.note || '(no note)'}</span>
+                          <button
+                            className="btn-ghost text-xs"
+                            onClick={() => markCardReviewedOnDate(c.id, selectedCardDay)}
+                          >
+                            reviewed ✓
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               </div>
             )}
           </div>
