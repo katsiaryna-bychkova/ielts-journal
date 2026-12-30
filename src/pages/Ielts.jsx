@@ -5,15 +5,22 @@ import AutoTextarea from '../components/AutoTextarea'
 import { IELTS_DAILY_TASKS, DAILY_SCHOOL } from '../data/tasks'
 import { getTodayScheduleTasks, EXTRA_ENGLISH_TASKS, getTodayExtraEnglishTasks } from '../data/schedule'
 import { getCurrentTheme } from '../data/themes'
-import { getDueItems, getReviewInfo, getCardStatusOnDay } from '../lib/spacing'
+import { getDueItems, INTERVALS, getCardStatusOnDay, getReviewInfo } from '../lib/spacing'
 import { todayKey, addCollocation, markCollocationReviewed, setTaskLink, syncIeltsBasic } from '../lib/storage'
-import { fmtDayMonth, fmtDateKey, localDateKey } from '../lib/date'
+import { fmtDayMonth, fmtDateKey, localDateKey, daysBetween } from '../lib/date'
 import {
   countFullIeltsDaysThisMonth,
   dayMinutesDone, dayMinutesPlanned,
   weekMinutesDone, monthMinutesDone, totalMinutesDone,
   fmtDuration, getEnglishClassTask, ENGLISH_CLASS_TASK_ID,
 } from '../lib/monthStats'
+
+function loadCollapsed() {
+  try { return localStorage.getItem('ielts_colloc_collapsed') === '1' } catch { return false }
+}
+function saveCollapsed(v) {
+  try { localStorage.setItem('ielts_colloc_collapsed', v ? '1' : '0') } catch {}
+}
 
 export default function Ielts({ state, setState }) {
   const key = todayKey()
@@ -26,6 +33,7 @@ export default function Ielts({ state, setState }) {
   const [selectedCardDay, setSelectedCardDay] = useState(null)
   const [newExtraTitle, setNewExtraTitle] = useState('')
   const [newExtraMinutes, setNewExtraMinutes] = useState('30')
+  const [collocCollapsed, setCollocCollapsed] = useState(loadCollapsed)
 
   const scheduledTasks = getTodayScheduleTasks(weekday, key, state.schedule)
   const extraEnglishToday = getTodayExtraEnglishTasks(key, state)
@@ -360,10 +368,7 @@ export default function Ielts({ state, setState }) {
   const cardsAddedOnDay = (dateKey) => cards.filter((c) => c.learnedAt && localDateKey(new Date(c.learnedAt)) === dateKey)
   const cardsReviewedOnDay = (dateKey) => cards.filter((c) => c.lastReviewedAt && localDateKey(new Date(c.lastReviewedAt)) === dateKey)
   const cardsMissedOnDay = (dateKey) => {
-    const due = cards.filter((c) => {
-      const st = getCardStatusOnDay(c, dateKey)
-      return st === 'due'
-    })
+    const due = cards.filter((c) => getCardStatusOnDay(c, dateKey) === 'due')
     const reviewedIds = new Set(cardsReviewedOnDay(dateKey).map((c) => c.id))
     return due.filter((c) => !reviewedIds.has(c.id))
   }
@@ -375,6 +380,16 @@ export default function Ielts({ state, setState }) {
   const cardLabel = (c) => {
     const learned = c.learnedAt ? fmtDayMonth(c.learnedAt) : '—'
     return c.note ? `${c.note} · learned ${learned}` : `Card learned ${learned}`
+  }
+
+  const daysSince = (c) => c.learnedAt ? daysBetween(c.learnedAt) : 0
+
+  const toggleColloc = () => {
+    setCollocCollapsed((v) => {
+      const n = !v
+      saveCollapsed(n)
+      return n
+    })
   }
 
   return (
@@ -511,54 +526,72 @@ export default function Ielts({ state, setState }) {
 
       <div className="card">
         <div className="flex items-baseline justify-between">
-          <h3 className="font-display text-xl">Collocations: spaced repetition</h3>
+          <button onClick={toggleColloc} className="flex items-center gap-2 text-left">
+            <h3 className="font-display text-xl">Collocations: spaced repetition</h3>
+            <span className="text-ink/40 text-lg leading-none">{collocCollapsed ? '+' : '−'}</span>
+          </button>
           <span className="text-xs text-ink/50">total cards: {totalCards}</span>
         </div>
 
-        {dueCollocations.length === 0 && <p className="text-sm text-ink/50 mt-3">No reviews today.</p>}
+        {!collocCollapsed && (
+          <>
+            <div className="mt-2 text-[11px] text-ink/45">
+              Интервалы повторения: {INTERVALS.map((d) => `${d} дн.`).join(' · ')}
+            </div>
 
-        <ul className="mt-3 space-y-2">
-          {dueCollocations.map((c) => (
-            <li key={c.id} className="flex items-center gap-3 text-sm border border-black/5 rounded-xl px-3 py-2">
-              <span className="w-2 h-2 rounded-full bg-gold" />
-              <span className="text-ink/80 w-14 shrink-0">{fmtDayMonth(c.learnedAt)}</span>
-              <span className="text-ink/50">— {c.reason}</span>
-              <button className="ml-auto btn-ghost text-xs" onClick={() => onMarkCollocationReviewed(c.id)}>
-                reviewed ✓
-              </button>
-              <button
-                onClick={() => removeCollocation(c.id)}
-                className="text-ink/40 hover:text-red-500 text-lg leading-none"
-                title="delete"
-              >
-                ×
-              </button>
-            </li>
-          ))}
-        </ul>
+            {dueCollocations.length === 0 && <p className="text-sm text-ink/50 mt-3">No reviews today.</p>}
 
-        {state.collocations.length > 0 && (
-          <details className="mt-4">
-            <summary className="text-xs text-ink/50 cursor-pointer">show all cards and status</summary>
-            <ul className="mt-2 space-y-1">
-              {state.collocations
-                .map((c) => ({ c, info: getReviewInfo(c.learnedAt, c.lastReviewedAt) }))
-                .sort((a, b) => (a.c.learnedAt < b.c.learnedAt ? 1 : -1))
-                .map(({ c, info }) => (
-                  <li key={c.id} className="text-xs flex gap-3 items-center">
-                    <span className="w-14 shrink-0">{fmtDayMonth(c.learnedAt)}</span>
-                    <span className={info.due ? 'text-gold font-semibold' : 'text-ink/50'}>{info.reason}</span>
+            <ul className="mt-3 space-y-2">
+              {dueCollocations.map((c) => {
+                const d = daysSince(c)
+                const hit = INTERVALS.filter((x) => x <= d)
+                const stage = hit.length > 0 ? hit[hit.length - 1] : null
+                return (
+                  <li key={c.id} className="flex items-center gap-3 text-sm border border-black/5 rounded-xl px-3 py-2">
+                    <span className="w-2 h-2 rounded-full bg-gold shrink-0" />
+                    <span className="text-ink/80 w-14 shrink-0">{fmtDayMonth(c.learnedAt)}</span>
+                    <span className="text-ink/50 flex-1 min-w-0 truncate">
+                      {d} дн. с изучения{stage ? ` · пора на ${stage}-й день` : ''}
+                    </span>
+                    <button className="btn-ghost text-xs shrink-0" onClick={() => onMarkCollocationReviewed(c.id)}>
+                      reviewed ✓
+                    </button>
                     <button
                       onClick={() => removeCollocation(c.id)}
-                      className="ml-auto text-ink/40 hover:text-red-500"
+                      className="text-ink/40 hover:text-red-500 text-lg leading-none shrink-0"
                       title="delete"
                     >
                       ×
                     </button>
                   </li>
-                ))}
+                )
+              })}
             </ul>
-          </details>
+
+            {state.collocations.length > 0 && (
+              <details className="mt-4">
+                <summary className="text-xs text-ink/50 cursor-pointer">show all cards and status</summary>
+                <ul className="mt-2 space-y-1">
+                  {state.collocations
+                    .map((c) => ({ c, info: getReviewInfo(c.learnedAt, c.lastReviewedAt) }))
+                    .sort((a, b) => (a.c.learnedAt < b.c.learnedAt ? 1 : -1))
+                    .map(({ c, info }) => (
+                      <li key={c.id} className="text-xs flex gap-3 items-center">
+                        <span className="w-14 shrink-0">{fmtDayMonth(c.learnedAt)}</span>
+                        <span className={info.due ? 'text-gold font-semibold' : 'text-ink/50'}>{info.reason}</span>
+                        <button
+                          onClick={() => removeCollocation(c.id)}
+                          className="ml-auto text-ink/40 hover:text-red-500"
+                          title="delete"
+                        >
+                          ×
+                        </button>
+                      </li>
+                    ))}
+                </ul>
+              </details>
+            )}
+          </>
         )}
       </div>
 
@@ -737,8 +770,14 @@ export default function Ielts({ state, setState }) {
       )}
 
       {cardCalOpen && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-end md:items-center justify-center p-0 md:p-6">
-          <div className="bg-paper rounded-t-3xl md:rounded-3xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-4 md:p-6">
+        <div
+          className="fixed inset-0 bg-black/40 z-50 flex items-end md:items-center justify-center p-0 md:p-6"
+          onClick={() => setCardCalOpen(false)}
+        >
+          <div
+            className="bg-paper rounded-t-3xl md:rounded-3xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-4 md:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between mb-3">
               <h2 className="font-display text-2xl">Card review calendar</h2>
               <button onClick={() => setCardCalOpen(false)} className="text-ink/50 hover:text-ink text-2xl leading-none">×</button>
@@ -819,6 +858,13 @@ export default function Ielts({ state, setState }) {
                         <li key={c.id} className="flex items-center gap-2 text-sm border border-black/5 rounded-xl px-3 py-1.5">
                           <span className="w-2 h-2 rounded-full bg-moss shrink-0" />
                           <span className="flex-1 truncate text-ink/80">{cardLabel(c)}</span>
+                          <button
+                            className="text-ink/40 hover:text-red-500 text-lg leading-none shrink-0"
+                            onClick={() => removeCollocation(c.id)}
+                            title="delete card"
+                          >
+                            ×
+                          </button>
                         </li>
                       ))}
                     </ul>

@@ -28,7 +28,6 @@ const ALL_ITEMS = [
 
 const genUid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 
-// Гарантируем uid у каждого элемента расписания
 function withUids(schedule) {
   const out = {}
   for (const d of DAYS) {
@@ -43,7 +42,7 @@ function withUids(schedule) {
 
 export default function ScheduleModal({ schedule, onChange, onClose }) {
   const [dragItem, setDragItem] = useState(null)
-  const [dragFromDay, setDragFromDay] = useState(null) // null = из пула
+  const [dragFromDay, setDragFromDay] = useState(null)
   const [current, setCurrent] = useState(() => withUids(schedule ?? {}))
 
   const usedCount = (id) => {
@@ -62,12 +61,10 @@ export default function ScheduleModal({ schedule, onChange, onClose }) {
       const next = {}
       for (const d of DAYS) next[d.n] = [...(prev[d.n] ?? [])]
 
-      // 1. Удаляем перетаскиваемый элемент из старого дня (если он оттуда)
       if (dragFromDay !== null && dragItem.uid) {
         next[dragFromDay] = next[dragFromDay].filter((x) => x.uid !== dragItem.uid)
       }
 
-      // 2. Считаем, сколько копий этого id уже стоит (после удаления)
       let total = 0
       for (const d of DAYS) {
         for (const it of next[d.n]) if (it.id === dragItem.id) total++
@@ -75,7 +72,6 @@ export default function ScheduleModal({ schedule, onChange, onClose }) {
       const max = ALL_ITEMS.find((x) => x.id === dragItem.id)?.maxCount ?? 1
       if (total >= max) return prev
 
-      // 3. Кладём в целевой день с гарантированным uid
       const item = dragFromDay !== null && dragItem.uid
         ? dragItem
         : { ...dragItem, uid: genUid() }
@@ -99,8 +95,14 @@ export default function ScheduleModal({ schedule, onChange, onClose }) {
   }
 
   return (
-    <div className="fixed inset-0 bg-black/40 z-50 flex items-end md:items-center justify-center p-0 md:p-6">
-      <div className="bg-paper rounded-t-3xl md:rounded-3xl w-full max-w-3xl max-h-[90vh] overflow-y-auto p-4 md:p-6">
+    <div
+      className="fixed inset-0 bg-black/40 z-50 flex items-end md:items-center justify-center p-0 md:p-6"
+      onClick={onClose}
+    >
+      <div
+        className="bg-paper rounded-t-3xl md:rounded-3xl w-full max-w-3xl max-h-[90vh] overflow-y-auto p-4 md:p-6"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="flex items-center justify-between mb-3">
           <h2 className="font-display text-2xl">Schedule</h2>
           <button onClick={onClose} className="text-ink/50 hover:text-ink text-2xl leading-none">×</button>

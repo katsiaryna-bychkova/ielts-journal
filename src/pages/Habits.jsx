@@ -90,7 +90,7 @@ export default function Habits({ state, setState }) {
     const y = monthCursor.getFullYear(), m = monthCursor.getMonth()
     const first = new Date(y, m, 1)
     const daysInMonth = new Date(y, m + 1, 0).getDate()
-    const firstWd = first.getDay() === 0 ? 6 : first.getDay() - 1 // Mon = 0
+    const firstWd = first.getDay() === 0 ? 6 : first.getDay() - 1
     return { y, m, daysInMonth, firstWd }
   }, [monthCursor])
 
@@ -178,8 +178,14 @@ export default function Habits({ state, setState }) {
       </div>
 
       {calendarOpen && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-end md:items-center justify-center p-0 md:p-6">
-          <div className="bg-paper rounded-t-3xl md:rounded-3xl w-full max-w-3xl max-h-[90vh] overflow-y-auto p-4 md:p-6">
+        <div
+          className="fixed inset-0 bg-black/40 z-50 flex items-end md:items-center justify-center p-0 md:p-6"
+          onClick={() => setCalendarOpen(false)}
+        >
+          <div
+            className="bg-paper rounded-t-3xl md:rounded-3xl w-full max-w-3xl max-h-[90vh] overflow-y-auto p-4 md:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between mb-3">
               <h2 className="font-display text-2xl">Habits calendar</h2>
               <button onClick={() => setCalendarOpen(false)} className="text-ink/50 hover:text-ink text-2xl leading-none">×</button>
