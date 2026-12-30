@@ -277,6 +277,7 @@ export default function Recurring({ state, setState }) {
               .sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'))
 
             const deadlineSpans = tasks.filter((t) => {
+              if (t.done) return false
               if (!t.deadline) return false
               if (t.date) return key >= t.date && key <= t.deadline
               return key === t.deadline

@@ -235,10 +235,22 @@ const COLORS = [
 ]
 
 const colorMap = new Map()
+const usedColors = new Set()
 let colorCounter = 0
 
 export function colorForId(id) {
   if (colorMap.has(id)) return colorMap.get(id)
+  // ищем свободный цвет
+  for (let i = 0; i < COLORS.length; i++) {
+    const c = COLORS[(colorCounter + i) % COLORS.length]
+    if (!usedColors.has(c)) {
+      colorCounter = (colorCounter + i + 1) % COLORS.length
+      usedColors.add(c)
+      colorMap.set(id, c)
+      return c
+    }
+  }
+  // если все заняты — просто следующий по кругу
   const c = COLORS[colorCounter % COLORS.length]
   colorCounter++
   colorMap.set(id, c)

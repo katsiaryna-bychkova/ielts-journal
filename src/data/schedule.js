@@ -18,6 +18,7 @@ export const EXTRA_LABELS = {
   'listening-section-review': 'Listening section review',
   'writing-task-1': 'Writing Task 1 review',
   'writing-task-2': 'Writing Task 2 review',
+  shadowing: 'Shadowing (accent & speed)',
 }
 
 export const EXTRA_MINUTES = {
@@ -26,6 +27,7 @@ export const EXTRA_MINUTES = {
   'listening-section-review': 60,
   'writing-task-1': 60,
   'writing-task-2': 60,
+  shadowing: 30,
 }
 
 // Доп. английские задания (добавляются на вкладке IELTS, попадают в Scheduled for today)
@@ -35,6 +37,7 @@ export const EXTRA_ENGLISH_TASKS = [
   { id: 'en-es-s', title: 'When to add -es / -s after a verb or noun', minutes: 30 },
   { id: 'en-days-months', title: 'Days of the week and months', minutes: 30 },
   { id: 'en-dictation-mistakes', title: 'Dictation on words I made mistakes in', minutes: 30 },
+  { id: 'en-shadowing-30', title: 'Shadowing — accent & speaking speed', minutes: 30 },
 ]
 
 export const MAX_COUNT = {
@@ -47,6 +50,7 @@ export const MAX_COUNT = {
   'extra-listening-section-review': 1,
   'extra-writing-task-1': 1,
   'extra-writing-task-2': 1,
+  'extra-shadowing': 2,
 }
 
 export const DEFAULT_SCHEDULE = {

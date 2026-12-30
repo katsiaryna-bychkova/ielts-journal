@@ -4,14 +4,24 @@ import {
   minutesForTask,
   fmtDuration,
 } from '../lib/monthStats'
-import { fmtDateKey } from '../lib/date'
+import { fmtDateKey, localDateKey } from '../lib/date'
+import { getCardStatusOnDay } from '../lib/spacing'
 import AutoTextarea from '../components/AutoTextarea'
+
+function addDaysKey(dateKey, delta) {
+  const [y, m, d] = dateKey.split('-').map(Number)
+  const dt = new Date(y, m - 1, d)
+  dt.setDate(dt.getDate() + delta)
+  return localDateKey(dt)
+}
 
 export default function DayModal({ dateKey, state, setState, onClose }) {
   const doneIds = state.dayLog[dateKey]?.done ?? []
   const allTasks = getDayTasksSnapshot(dateKey, state)
   const englishIds = new Set(getDayEnglishTasksSnapshot(dateKey, state).map((t) => t.id))
   const englishClassActive = !!state.englishClass?.[dateKey]
+
+  const cards = state.collocations ?? []
 
   const toggle = (task) => {
     setState((prev) => {
@@ -58,6 +68,35 @@ export default function DayModal({ dateKey, state, setState, onClose }) {
       englishClass: { ...(prev.englishClass ?? {}), [dateKey]: true },
     }))
   }
+
+  const addCard = () => {
+    setState((prev) => ({
+      ...prev,
+      collocations: [
+        ...(prev.collocations ?? []),
+        {
+          id: crypto.randomUUID(),
+          note: '',
+          learnedAt: new Date(dateKey + 'T12:00:00').toISOString(),
+          lastReviewedAt: null,
+        },
+      ],
+    }))
+  }
+
+  const markCardReviewed = (id) => {
+    setState((prev) => ({
+      ...prev,
+      collocations: (prev.collocations ?? []).map((c) =>
+        c.id === id ? { ...c, lastReviewedAt: new Date(dateKey + 'T12:00:00').toISOString() } : c
+      ),
+    }))
+  }
+
+  const dueCards = cards.filter((c) => getCardStatusOnDay(c, dateKey) === 'due')
+
+  // мини-календарь на 4 недели от dateKey
+  const calendarDays = Array.from({ length: 28 }, (_, i) => addDaysKey(dateKey, i - 7))
 
   return (
     <div className="fixed inset-0 bg-black/40 z-50 flex items-end md:items-center justify-center p-0 md:p-6">
@@ -126,6 +165,54 @@ export default function DayModal({ dateKey, state, setState, onClose }) {
             )
           )}
         </p>
+
+        <div className="mt-4 pt-4 border-t border-black/5">
+          <div className="flex items-center justify-between mb-2">
+            <h3 className="font-display text-lg">Collocations due on this day</h3>
+            <button className="btn-ghost text-xs" onClick={addCard}>+ card</button>
+          </div>
+
+          {dueCards.length === 0 ? (
+            <p className="text-xs text-ink/50">No cards due.</p>
+          ) : (
+            <ul className="space-y-1">
+              {dueCards.map((c) => (
+                <li key={c.id} className="flex items-center gap-2 text-sm border border-black/5 rounded-xl px-3 py-1.5">
+                  <span className="w-2 h-2 rounded-full bg-gold shrink-0" />
+                  <span className="text-xs text-ink/50 w-16 shrink-0">{fmtDateKey(localDateKey(new Date(c.learnedAt)))}</span>
+                  <span className="flex-1 truncate text-ink/80">{c.note || '(no note)'}</span>
+                  <button className="btn-ghost text-xs" onClick={() => markCardReviewed(c.id)}>
+                    reviewed ✓
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="mt-4 pt-4 border-t border-black/5">
+          <h3 className="font-display text-lg mb-2">Card review calendar</h3>
+          <div className="grid grid-cols-7 gap-1">
+            {calendarDays.map((k) => {
+              const [y, m, d] = k.split('-').map(Number)
+              const dayDate = new Date(y, m - 1, d)
+              const due = cards.filter((c) => getCardStatusOnDay(c, k) === 'due').length
+              const isTarget = k === dateKey
+              return (
+                <div
+                  key={k}
+                  className={`h-10 rounded-md border text-[10px] flex flex-col items-center justify-center ${
+                    isTarget ? 'border-moss border-2' : 'border-black/5'
+                  }`}
+                  title={`${fmtDateKey(k)} — due: ${due}`}
+                >
+                  <span className="text-ink/60">{dayDate.getDate()}</span>
+                  {due > 0 && <span className="text-gold font-semibold">{due}</span>}
+                </div>
+              )
+            })}
+          </div>
+        </div>
       </div>
     </div>
   )

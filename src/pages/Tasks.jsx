@@ -131,6 +131,10 @@ export default function Tasks({ state, setState }) {
   const sorted = useMemo(() => {
     const arr = [...tasks]
     arr.sort((a, b) => {
+      // 1) выполненные всегда внизу
+      if (!!a.done !== !!b.done) return a.done ? 1 : -1
+
+      // 2) внутри группы — выбранная сортировка
       if (sortMode === 'stars') {
         const d = (b.stars ?? 0) - (a.stars ?? 0)
         if (d !== 0) return sortDir === 'desc' ? d : -d

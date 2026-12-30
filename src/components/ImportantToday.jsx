@@ -39,8 +39,11 @@ export default function ImportantToday({ tasks = [], recurring = [], onToggle })
     .filter((t) => t.date === today)
     .sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'))
 
+  const todayIds = new Set(todayTasks.map((t) => t.id))
+
   const deadlines = open
     .filter((t) => {
+      if (todayIds.has(t.id)) return false
       if (!t.deadline) return false
       if (t.date) return today >= t.date && today <= t.deadline
       return t.deadline >= today && new Date(t.deadline) <= deadlineLimit
@@ -62,12 +65,9 @@ export default function ImportantToday({ tasks = [], recurring = [], onToggle })
 
   const hasCritical = todayTasks.length > 0 || deadlines.length > 0 || recurringToday.length > 0
 
-  // Fallback: только задачи без даты и без дедлайна (или с прошедшим дедлайном)
   const fallback = [...open]
     .filter((t) => {
-      // если есть дата в будущем или сегодня — не fallback
       if (t.date && t.date >= today) return false
-      // если есть дедлайн в будущем или сегодня — не fallback
       if (t.deadline && t.deadline >= today) return false
       return true
     })
@@ -168,7 +168,7 @@ export default function ImportantToday({ tasks = [], recurring = [], onToggle })
         </>
       ) : (
         <p className="text-sm text-ink/50">
-          No tasks. <Link to="/tasks" className="underline text-moss">Add a task →</Link>
+          No tasks. <Link to="/tasks" className="text-moss underline">Add a task →</Link>
         </p>
       )}
     </div>
