@@ -32,6 +32,14 @@ export default function Tasks({ state, setState }) {
   const today = new Date()
   const todayKeyLocal = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
 
+  const isTodayTask = (t) => {
+    if (t.done) return false
+    if (t.date === todayKeyLocal) return true
+    if (!t.date && t.deadline === todayKeyLocal) return true
+    if (t.date && t.deadline && todayKeyLocal >= t.date && todayKeyLocal <= t.deadline) return true
+    return false
+  }
+
   const toggleAdd = () => {
     setAddOpen((v) => { const n = !v; saveOpen('tasks_add_open', n); return n })
   }
@@ -131,10 +139,12 @@ export default function Tasks({ state, setState }) {
   const sorted = useMemo(() => {
     const arr = [...tasks]
     arr.sort((a, b) => {
-      // 1) выполненные всегда внизу
+      const aToday = isTodayTask(a) ? 0 : 1
+      const bToday = isTodayTask(b) ? 0 : 1
+      if (aToday !== bToday) return aToday - bToday
+
       if (!!a.done !== !!b.done) return a.done ? 1 : -1
 
-      // 2) внутри группы — выбранная сортировка
       if (sortMode === 'stars') {
         const d = (b.stars ?? 0) - (a.stars ?? 0)
         if (d !== 0) return sortDir === 'desc' ? d : -d
@@ -250,7 +260,7 @@ export default function Tasks({ state, setState }) {
         ) : (
           <ul className="space-y-2">
             {sorted.map((t) => {
-              const isToday = (t.date === todayKeyLocal || (!t.date && t.deadline === todayKeyLocal)) && !t.done
+              const isToday = isTodayTask(t)
               return (
                 <li
                   key={t.id}

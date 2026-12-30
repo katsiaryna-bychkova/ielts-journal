@@ -5,9 +5,9 @@ import AutoTextarea from '../components/AutoTextarea'
 import { IELTS_DAILY_TASKS, DAILY_SCHOOL } from '../data/tasks'
 import { getTodayScheduleTasks, EXTRA_ENGLISH_TASKS, getTodayExtraEnglishTasks } from '../data/schedule'
 import { getCurrentTheme } from '../data/themes'
-import { getDueItems, getReviewInfo } from '../lib/spacing'
+import { getDueItems, getReviewInfo, getCardStatusOnDay } from '../lib/spacing'
 import { todayKey, addCollocation, markCollocationReviewed, setTaskLink, syncIeltsBasic } from '../lib/storage'
-import { fmtDayMonth, fmtDateKey } from '../lib/date'
+import { fmtDayMonth, fmtDateKey, localDateKey } from '../lib/date'
 import {
   countFullIeltsDaysThisMonth,
   dayMinutesDone, dayMinutesPlanned,
@@ -21,6 +21,9 @@ export default function Ielts({ state, setState }) {
   const doneIds = state.dayLog[key]?.done ?? []
 
   const [scheduleOpen, setScheduleOpen] = useState(false)
+  const [cardCalOpen, setCardCalOpen] = useState(false)
+  const [cardMonthOffset, setCardMonthOffset] = useState(0)
+  const [selectedCardDay, setSelectedCardDay] = useState(null)
   const [newExtraTitle, setNewExtraTitle] = useState('')
   const [newExtraMinutes, setNewExtraMinutes] = useState('30')
 
@@ -304,15 +307,63 @@ export default function Ielts({ state, setState }) {
 
   const hasExtraList = (englishClassActive && englishClassTask) || extraEnglishToday.length > 0
 
+  // --- Card calendar helpers ---
+  const cardMonthCursor = useMemo(() => {
+    const d = new Date()
+    d.setMonth(d.getMonth() + cardMonthOffset)
+    return new Date(d.getFullYear(), d.getMonth(), 1)
+  }, [cardMonthOffset])
+
+  const cardMonthDays = useMemo(() => {
+    const y = cardMonthCursor.getFullYear(), m = cardMonthCursor.getMonth()
+    const first = new Date(y, m, 1)
+    const daysInMonth = new Date(y, m + 1, 0).getDate()
+    const firstWd = first.getDay() === 0 ? 6 : first.getDay() - 1
+    return { y, m, daysInMonth, firstWd }
+  }, [cardMonthCursor])
+
+  const cards = state.collocations ?? []
+
+  const addCardForDate = (dateKey) => {
+    setState((prev) => ({
+      ...prev,
+      collocations: [
+        ...(prev.collocations ?? []),
+        {
+          id: crypto.randomUUID(),
+          note: '',
+          learnedAt: new Date(dateKey + 'T12:00:00').toISOString(),
+          lastReviewedAt: null,
+        },
+      ],
+    }))
+  }
+
+  const markCardReviewedOnDate = (id, dateKey) => {
+    setState((prev) => ({
+      ...prev,
+      collocations: (prev.collocations ?? []).map((c) =>
+        c.id === id ? { ...c, lastReviewedAt: new Date(dateKey + 'T12:00:00').toISOString() } : c
+      ),
+    }))
+  }
+
+  const selectedDayCards = selectedCardDay
+    ? cards.filter((c) => getCardStatusOnDay(c, selectedCardDay) === 'due')
+    : []
+
   return (
     <div className="p-4 md:p-8 space-y-4 md:space-y-6">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
         <h1 className="font-display text-3xl md:text-4xl">IELTS</h1>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-paper border border-black/5 text-sm">
             <span className="font-display text-lg text-moss">{fullIeltsDays}</span>
             <span>🔥 full IELTS days this month</span>
           </div>
+          <button className="btn-ghost text-xs" onClick={() => setCardCalOpen(true)}>
+            Card review calendar
+          </button>
           <button className="btn-ghost text-xs" onClick={() => setScheduleOpen(true)}>
             Schedule
           </button>
@@ -658,6 +709,93 @@ export default function Ielts({ state, setState }) {
           onChange={(sched) => setState((prev) => ({ ...prev, schedule: sched }))}
           onClose={() => setScheduleOpen(false)}
         />
+      )}
+
+      {cardCalOpen && (
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-end md:items-center justify-center p-0 md:p-6">
+          <div className="bg-paper rounded-t-3xl md:rounded-3xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-4 md:p-6">
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="font-display text-2xl">Card review calendar</h2>
+              <button onClick={() => setCardCalOpen(false)} className="text-ink/50 hover:text-ink text-2xl leading-none">×</button>
+            </div>
+
+            <div className="flex items-center justify-between mb-3">
+              <button className="btn-ghost text-xs" onClick={() => setCardMonthOffset((o) => o - 1)}>← prev</button>
+              <span className="text-sm font-medium">
+                {cardMonthCursor.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+              </span>
+              <button
+                className="btn-ghost text-xs"
+                onClick={() => setCardMonthOffset((o) => Math.min(0, o + 1))}
+                disabled={cardMonthOffset >= 0}
+              >
+                next →
+              </button>
+            </div>
+
+            <div className="grid grid-cols-7 gap-1 text-[10px] text-ink/40 mb-1">
+              {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
+                <div key={d} className="text-center">{d}</div>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-7 gap-1">
+              {Array.from({ length: cardMonthDays.firstWd }).map((_, i) => (
+                <div key={`e${i}`} />
+              ))}
+              {Array.from({ length: cardMonthDays.daysInMonth }, (_, i) => {
+                const d = new Date(cardMonthDays.y, cardMonthDays.m, i + 1)
+                const dateKey = localDateKey(d)
+                const dueCount = cards.filter((c) => getCardStatusOnDay(c, dateKey) === 'due').length
+                const isSel = selectedCardDay === dateKey
+                return (
+                  <button
+                    key={dateKey}
+                    onClick={() => setSelectedCardDay(isSel ? null : dateKey)}
+                    className={`h-12 rounded-lg border text-xs flex flex-col items-center justify-center transition ${
+                      isSel ? 'border-moss border-2 bg-sage/30' : 'border-black/5 hover:bg-sage/20'
+                    }`}
+                    title={`${fmtDateKey(dateKey)} — due: ${dueCount}`}
+                  >
+                    <span className="text-ink/70">{i + 1}</span>
+                    {dueCount > 0 && <span className="text-gold font-semibold">{dueCount}</span>}
+                  </button>
+                )
+              })}
+            </div>
+
+            {selectedCardDay && (
+              <div className="mt-4 pt-4 border-t border-black/5">
+                <div className="flex items-center justify-between mb-2">
+                  <h3 className="font-display text-lg">{fmtDateKey(selectedCardDay)}</h3>
+                  <button className="btn-ghost text-xs" onClick={() => addCardForDate(selectedCardDay)}>
+                    + card for this day
+                  </button>
+                </div>
+
+                {selectedDayCards.length === 0 ? (
+                  <p className="text-xs text-ink/50">No cards due on this day.</p>
+                ) : (
+                  <ul className="space-y-1">
+                    {selectedDayCards.map((c) => (
+                      <li key={c.id} className="flex items-center gap-2 text-sm border border-black/5 rounded-xl px-3 py-1.5">
+                        <span className="w-2 h-2 rounded-full bg-gold shrink-0" />
+                        <span className="text-xs text-ink/50 w-16 shrink-0">{fmtDateKey(localDateKey(new Date(c.learnedAt)))}</span>
+                        <span className="flex-1 truncate text-ink/80">{c.note || '(no note)'}</span>
+                        <button
+                          className="btn-ghost text-xs"
+                          onClick={() => markCardReviewedOnDate(c.id, selectedCardDay)}
+                        >
+                          reviewed ✓
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
       )}
     </div>
   )
