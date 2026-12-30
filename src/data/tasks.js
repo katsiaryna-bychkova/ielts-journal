@@ -4,6 +4,7 @@ export const IELTS_DAILY_TASKS = [
   { id: 'ielts-collocations-review', title: 'Collocation review (spaced repetition)', xp: 30, kind: 'collocations-review', defaultMinutes: 30 },
   { id: 'ielts-daily-dictation', title: 'Daily Dictation', xp: 25, kind: 'checkbox', defaultMinutes: 30 },
   { id: 'ielts-shadowing-bbc', title: 'Shadowing BBC 6 Minute English', xp: 10, kind: 'link', defaultMinutes: 6 },
+  { id: 'ielts-speaking-mock-review', title: 'Speaking mock review (YouTube video)', xp: 30, kind: 'link', defaultMinutes: 45 },
   { id: 'ielts-paraphrase-20', title: 'Paraphrase 20 sentences in 3 ways', xp: 30, kind: 'checkbox', defaultMinutes: 60 },
 
   { id: 'ielts-topic-videos-3', title: '3 topic videos + retelling (spoken/written)', xp: 40, extra: true, kind: 'link', defaultMinutes: 120 },

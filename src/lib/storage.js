@@ -27,7 +27,7 @@ export const defaultState = () => ({
   habitRewardsClaimed: {},
   schedule: null,
   extraEnglishToday: {},
-  homework: {},
+  englishClass: {},
   careerLog: {},
   admissionLog: {},
   careerTasks: [],

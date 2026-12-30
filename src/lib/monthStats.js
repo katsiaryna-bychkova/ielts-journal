@@ -2,13 +2,15 @@ import { IELTS_DAILY_TASKS, DAILY_SCHOOL } from '../data/tasks'
 import { getTodayScheduleTasks, getTodayExtraEnglishTasks } from '../data/schedule'
 import { localDateKey } from './date'
 
-export const HOMEWORK_TASK_ID = 'english-homework'
+export const ENGLISH_CLASS_TASK_ID = 'english-class'
+// обратная совместимость со старым id
+export const HOMEWORK_TASK_ID = ENGLISH_CLASS_TASK_ID
 
-export function getHomeworkTask(dateKey, state) {
-  if (!state?.homework?.[dateKey]) return null
+export function getEnglishClassTask(dateKey, state) {
+  if (!state?.englishClass?.[dateKey]) return null
   return {
-    id: HOMEWORK_TASK_ID,
-    title: 'Homework from English tutor',
+    id: ENGLISH_CLASS_TASK_ID,
+    title: 'English class',
     xp: 30,
     coins: 5,
     kind: 'checkbox',
@@ -16,16 +18,19 @@ export function getHomeworkTask(dateKey, state) {
   }
 }
 
+// обратная совместимость
+export const getHomeworkTask = getEnglishClassTask
+
 export function getDayEnglishTasks(date, customSchedule, state) {
   const wd = date.getDay()
   const key = localDateKey(date)
-  const homeworkTask = getHomeworkTask(key, state)
+  const englishClassTask = getEnglishClassTask(key, state)
   return [
     ...IELTS_DAILY_TASKS.filter((t) => !t.extra),
     ...IELTS_DAILY_TASKS.filter((t) => t.extra),
     ...getTodayScheduleTasks(wd, key, customSchedule),
     ...getTodayExtraEnglishTasks(key, state),
-    ...(homeworkTask ? [homeworkTask] : []),
+    ...(englishClassTask ? [englishClassTask] : []),
   ]
 }
 
@@ -48,13 +53,13 @@ export function getDayEnglishTasksSnapshot(dateKey, state) {
     list = getDayEnglishTasks(new Date(y, m - 1, d), state.schedule, state)
   }
 
-  const homeworkTask = getHomeworkTask(dateKey, state)
-  if (homeworkTask) {
-    const idx = list.findIndex((t) => t.id === homeworkTask.id)
-    if (idx >= 0) list[idx] = { ...list[idx], ...homeworkTask }
-    else list.push(homeworkTask)
+  const englishClassTask = getEnglishClassTask(dateKey, state)
+  if (englishClassTask) {
+    const idx = list.findIndex((t) => t.id === englishClassTask.id)
+    if (idx >= 0) list[idx] = { ...list[idx], ...englishClassTask }
+    else list.push(englishClassTask)
   } else {
-    list = list.filter((t) => t.id !== HOMEWORK_TASK_ID)
+    list = list.filter((t) => t.id !== ENGLISH_CLASS_TASK_ID)
   }
 
   return list

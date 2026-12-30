@@ -11,7 +11,7 @@ export default function DayModal({ dateKey, state, setState, onClose }) {
   const doneIds = state.dayLog[dateKey]?.done ?? []
   const allTasks = getDayTasksSnapshot(dateKey, state)
   const englishIds = new Set(getDayEnglishTasksSnapshot(dateKey, state).map((t) => t.id))
-  const homeworkActive = !!state.homework?.[dateKey]
+  const englishClassActive = !!state.englishClass?.[dateKey]
 
   const toggle = (task) => {
     setState((prev) => {
@@ -52,10 +52,10 @@ export default function DayModal({ dateKey, state, setState, onClose }) {
     })
   }
 
-  const addHomework = () => {
+  const addEnglishClass = () => {
     setState((prev) => ({
       ...prev,
-      homework: { ...(prev.homework ?? {}), [dateKey]: true },
+      englishClass: { ...(prev.englishClass ?? {}), [dateKey]: true },
     }))
   }
 
@@ -67,10 +67,10 @@ export default function DayModal({ dateKey, state, setState, onClose }) {
           <button onClick={onClose} className="text-ink/50 hover:text-ink text-2xl leading-none">×</button>
         </div>
 
-        {!homeworkActive && (
+        {!englishClassActive && (
           <div className="mb-3">
-            <button className="btn text-xs" onClick={addHomework}>
-              + homework from English tutor
+            <button className="btn text-xs" onClick={addEnglishClass}>
+              + English class
             </button>
           </div>
         )}
