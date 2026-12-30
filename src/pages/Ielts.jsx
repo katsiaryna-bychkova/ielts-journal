@@ -5,7 +5,7 @@ import AutoTextarea from '../components/AutoTextarea'
 import { IELTS_DAILY_TASKS, DAILY_SCHOOL } from '../data/tasks'
 import { getTodayScheduleTasks, EXTRA_ENGLISH_TASKS, getTodayExtraEnglishTasks } from '../data/schedule'
 import { getCurrentTheme } from '../data/themes'
-import { getDueItems, INTERVALS, getCardStatusOnDay, getReviewInfo } from '../lib/spacing'
+import { getDueItems, INTERVALS, getCardStatusOnDay } from '../lib/spacing'
 import { todayKey, addCollocation, markCollocationReviewed, setTaskLink, syncIeltsBasic } from '../lib/storage'
 import { fmtDayMonth, fmtDateKey, localDateKey, daysBetween } from '../lib/date'
 import {
@@ -526,19 +526,18 @@ export default function Ielts({ state, setState }) {
 
       <div className="card">
         <div className="flex items-baseline justify-between">
-          <button onClick={toggleColloc} className="flex items-center gap-2 text-left">
-            <h3 className="font-display text-xl">Collocations: spaced repetition</h3>
-            <span className="text-ink/40 text-lg leading-none">{collocCollapsed ? '+' : '−'}</span>
+          <h3 className="font-display text-xl">Collocations</h3>
+          <button
+            onClick={toggleColloc}
+            className="text-ink/40 hover:text-ink text-lg leading-none w-6 h-6 grid place-items-center"
+            title={collocCollapsed ? 'expand' : 'collapse'}
+          >
+            {collocCollapsed ? '+' : '−'}
           </button>
-          <span className="text-xs text-ink/50">total cards: {totalCards}</span>
         </div>
 
         {!collocCollapsed && (
           <>
-            <div className="mt-2 text-[11px] text-ink/45">
-              Интервалы повторения: {INTERVALS.map((d) => `${d} дн.`).join(' · ')}
-            </div>
-
             {dueCollocations.length === 0 && <p className="text-sm text-ink/50 mt-3">No reviews today.</p>}
 
             <ul className="mt-3 space-y-2">
@@ -568,29 +567,13 @@ export default function Ielts({ state, setState }) {
               })}
             </ul>
 
-            {state.collocations.length > 0 && (
-              <details className="mt-4">
-                <summary className="text-xs text-ink/50 cursor-pointer">show all cards and status</summary>
-                <ul className="mt-2 space-y-1">
-                  {state.collocations
-                    .map((c) => ({ c, info: getReviewInfo(c.learnedAt, c.lastReviewedAt) }))
-                    .sort((a, b) => (a.c.learnedAt < b.c.learnedAt ? 1 : -1))
-                    .map(({ c, info }) => (
-                      <li key={c.id} className="text-xs flex gap-3 items-center">
-                        <span className="w-14 shrink-0">{fmtDayMonth(c.learnedAt)}</span>
-                        <span className={info.due ? 'text-gold font-semibold' : 'text-ink/50'}>{info.reason}</span>
-                        <button
-                          onClick={() => removeCollocation(c.id)}
-                          className="ml-auto text-ink/40 hover:text-red-500"
-                          title="delete"
-                        >
-                          ×
-                        </button>
-                      </li>
-                    ))}
-                </ul>
-              </details>
-            )}
+            <details className="mt-4">
+              <summary className="text-xs text-ink/50 cursor-pointer">info</summary>
+              <div className="mt-2 text-[11px] text-ink/45 space-y-1">
+                <div>total cards: {totalCards}</div>
+                <div>Интервалы повторения: {INTERVALS.map((d) => `${d} дн.`).join(' · ')}</div>
+              </div>
+            </details>
           </>
         )}
       </div>
