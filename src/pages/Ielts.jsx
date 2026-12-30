@@ -348,6 +348,15 @@ export default function Ielts({ state, setState }) {
     }))
   }
 
+  const unmarkCardReviewed = (id) => {
+    setState((prev) => ({
+      ...prev,
+      collocations: (prev.collocations ?? []).map((c) =>
+        c.id === id ? { ...c, lastReviewedAt: null } : c
+      ),
+    }))
+  }
+
   const cardsAddedOnDay = (dateKey) => cards.filter((c) => c.learnedAt && localDateKey(new Date(c.learnedAt)) === dateKey)
   const cardsReviewedOnDay = (dateKey) => cards.filter((c) => c.lastReviewedAt && localDateKey(new Date(c.lastReviewedAt)) === dateKey)
   const cardsMissedOnDay = (dateKey) => {
@@ -362,6 +371,11 @@ export default function Ielts({ state, setState }) {
   const selectedDayAdded = selectedCardDay ? cardsAddedOnDay(selectedCardDay) : []
   const selectedDayReviewed = selectedCardDay ? cardsReviewedOnDay(selectedCardDay) : []
   const selectedDayMissed = selectedCardDay ? cardsMissedOnDay(selectedCardDay) : []
+
+  const cardLabel = (c) => {
+    const learned = c.learnedAt ? fmtDayMonth(c.learnedAt) : '—'
+    return c.note ? `${c.note} · learned ${learned}` : `Card learned ${learned}`
+  }
 
   return (
     <div className="p-4 md:p-8 space-y-4 md:space-y-6">
@@ -804,7 +818,7 @@ export default function Ielts({ state, setState }) {
                       {selectedDayAdded.map((c) => (
                         <li key={c.id} className="flex items-center gap-2 text-sm border border-black/5 rounded-xl px-3 py-1.5">
                           <span className="w-2 h-2 rounded-full bg-moss shrink-0" />
-                          <span className="flex-1 truncate text-ink/80">{c.note || '(no note)'}</span>
+                          <span className="flex-1 truncate text-ink/80">{cardLabel(c)}</span>
                         </li>
                       ))}
                     </ul>
@@ -822,7 +836,14 @@ export default function Ielts({ state, setState }) {
                       {selectedDayReviewed.map((c) => (
                         <li key={c.id} className="flex items-center gap-2 text-sm border border-black/5 rounded-xl px-3 py-1.5">
                           <span className="w-2 h-2 rounded-full bg-gold shrink-0" />
-                          <span className="flex-1 truncate text-ink/80">{c.note || '(no note)'}</span>
+                          <span className="flex-1 truncate text-ink/80">{cardLabel(c)}</span>
+                          <button
+                            className="btn-ghost text-xs"
+                            onClick={() => unmarkCardReviewed(c.id)}
+                            title="undo reviewed"
+                          >
+                            undo
+                          </button>
                         </li>
                       ))}
                     </ul>
@@ -840,7 +861,7 @@ export default function Ielts({ state, setState }) {
                       {selectedDayMissed.map((c) => (
                         <li key={c.id} className="flex items-center gap-2 text-sm border border-black/5 rounded-xl px-3 py-1.5">
                           <span className="w-2 h-2 rounded-full bg-red-400 shrink-0" />
-                          <span className="flex-1 truncate text-ink/80">{c.note || '(no note)'}</span>
+                          <span className="flex-1 truncate text-ink/80">{cardLabel(c)}</span>
                           <button
                             className="btn-ghost text-xs"
                             onClick={() => markCardReviewedOnDate(c.id, selectedCardDay)}
